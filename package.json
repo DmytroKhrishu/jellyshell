@@ -7,6 +7,7 @@
     "pretest": "node tests/setup.mjs",
     "test": "playwright test && npm run test:py",
     "test:focus": "playwright test --project=focus",
+    "test:i18n": "playwright test --project=i18n",
     "test:e2e": "playwright test --project=e2e",
     "test:py": "python3 -m unittest discover -s dash/server -p \"test_*.py\""
   },

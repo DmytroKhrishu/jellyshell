@@ -1,12 +1,14 @@
 // `npm test` at the repo root. Projects:
 //   focus: focus-engine unit tests against both copies (web/ and dash/web/), plus the copy parity guard
-//   e2e:   headless app screens (series seasons, row ends, Dash Photos) on Vite dev servers with ALL network mocked
+//   i18n:  the interface dictionaries (complete, plurals, no hardcoded text left)
+//   e2e:   headless app screens (series seasons, row ends, language, Dash Photos) on Vite dev servers with ALL network mocked
 // Details: docs/testing.md
 import { defineConfig } from '@playwright/test';
 
 export const WEB_PORT = Number(process.env.JS_TEST_WEB_PORT) || 5391;
 export const DASH_PORT = Number(process.env.JS_TEST_DASH_PORT) || 5392;
-const e2e = !process.argv.some((a) => a === '--project=focus');
+const only = process.argv.filter((a) => a.startsWith('--project='));
+const e2e = !only.length || only.includes('--project=e2e'); // the other projects need no dev servers
 
 export default defineConfig({
   testDir: 'tests',
@@ -19,6 +21,7 @@ export default defineConfig({
   use: { browserName: 'chromium', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, trace: 'retain-on-failure' },
   projects: [
     { name: 'focus', testDir: 'tests/focus' },
+    { name: 'i18n', testDir: 'tests/i18n' },
     { name: 'e2e', testDir: 'tests/e2e', timeout: 45_000 },
   ],
   // Dev servers on their own ports with the page-server proxies pointed nowhere (the tests mock every /api call in the

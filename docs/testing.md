@@ -13,6 +13,7 @@ then runs everything in about 15 s. CI runs the same command as the first job of
 |---|---|
 | `npm test` | all of the below |
 | `npm run test:focus` | focus engine unit tests + copy parity guard (no servers) |
+| `npm run test:i18n` | interface dictionaries, plurals, leftover hardcoded text (no servers) |
 | `npm run test:e2e` | headless app screens on Vite dev servers |
 | `npm run test:py` | dash server tests (`dash/server/test_*.py`) |
 | `npx playwright test -g 'series'` | one test by name |
@@ -41,6 +42,11 @@ both copies must have the same body, unless it is in `DIVERGENT` with a reason (
 `resetScroll` today). A helper added to only one copy fails unless it is in `ONE_SIDED`. So when you fix
 `hMax` in `web/`, the suite tells you to port it to `dash/web/`.
 
+### Interface texts (`tests/i18n/`)
+`i18n.spec.ts` checks the English and Ukrainian dictionaries of the app and the phone remote: same keys, no empty text, the
+same placeholders, plural forms (1 сезон, 2 сезони, 5 сезонів), typography. `leftovers.mjs` parses `web/src` and lists text that is
+still hardcoded; the test allows only names and button letters. Rules and glossary: [i18n.md](i18n.md).
+
 ### App screens (`tests/e2e/`)
 Vite dev servers on 127.0.0.1:5391 (media) and :5392 (Dash), ports overridable with `JS_TEST_WEB_PORT` /
 `JS_TEST_DASH_PORT`. Every request goes through `lockNetwork()` (`tests/e2e/net.ts`): Vite assets pass, mocked endpoints
@@ -53,6 +59,10 @@ was sent.
   1.5 s after the seasons. Down from Play lands on Season 3 (not Season 1). Season 3 stays selected, the next Down lands on
   S3E05 (not mid-list), and Right to the last episode keeps that card inside the safe edge. A second test checks the
   same flow when Next Up answers first.
+- `language.spec.ts` (media, browser locale uk-UA): English stays the default; Settings switches to Українська with the keyboard,
+  without a reload, and it is still Ukrainian after one; the sign-in switch is reachable and never takes the first focus;
+  `language=uk` reaches only the Seerr endpoints where it means the language of the texts; dates, 12h / 24h and time zone.
+  Uses the fuller fake library and page server in `mock-media.ts`.
 - `dash-photos.spec.ts` (Dash): Photos with 12 photos in a row. Right to the last one keeps it inside the safe edge.
 
 ## When a bug comes back

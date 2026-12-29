@@ -187,6 +187,7 @@ python3 web-poc/server.py                               # page server on :8097 (
 
 - [docs/bridge.md](docs/bridge.md): the web ⇄ native message contract (Xbox shell and Android wrapper).
 - [docs/controller-ux.md](docs/controller-ux.md): controller mapping and focus-navigation spec.
+- [docs/i18n.md](docs/i18n.md): interface languages (English, Ukrainian), translation rules and glossary.
 - `tools/`: helpers to deploy CI builds to a Dev Mode console (`deploy.py`) and to drive the UI remotely in tests
   (`ui.py`, `drive.py`; these need `JELLYSHELL_DEBUG=1`).
 
