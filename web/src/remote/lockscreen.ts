@@ -6,6 +6,7 @@
 import { effect, signal } from '@preact/signals';
 import type { PlayerState } from '../lib/remote';
 import { keepAwake, send, tv, tvAt } from './api';
+import { t } from './i18n';
 
 export const lockOn = signal(false);
 /** Last problem worth telling the user (play() refused, no Media Session). */
@@ -114,14 +115,14 @@ function sync() {
   if (p.paused && !el.paused) el.pause();
   else if (!p.paused && el.paused) {
     // Resuming without a gesture can be refused (page hidden / locked): keep the session, the lock-screen Play still works.
-    el.play().then(() => (lockNote.value = '')).catch(() => (lockNote.value = 'Tap Play here or on the lock screen to resume the controls'));
+    el.play().then(() => (lockNote.value = '')).catch(() => (lockNote.value = t('lock.resume')));
   }
 }
 
 /** Must run inside the tap handler (iOS: audio needs a user gesture). */
 export async function startLock() {
   if (!ms) {
-    lockNote.value = 'This browser has no lock screen media controls';
+    lockNote.value = t('lock.none');
     return;
   }
   if (!el) {
@@ -154,7 +155,7 @@ export async function startLock() {
     const name = String((e as Error)?.name ?? e);
     if (name === 'AbortError') return;
     stopLock();
-    lockNote.value = 'Could not start the lock screen controls (' + name + ')';
+    lockNote.value = t('lock.failed', { name });
     return;
   }
   sync();

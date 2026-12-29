@@ -7,6 +7,7 @@ import { useInitialFocus } from '../lib/useInitialFocus';
 import { openItem, playItem } from '../lib/actions';
 import { pushHandler } from '../lib/input';
 import { uiMode } from '../lib/mode';
+import { t } from '../lib/i18n';
 
 export function Search({ active }: { active: boolean }) {
   const [q, setQ] = useState('');
@@ -57,18 +58,18 @@ export function Search({ active }: { active: boolean }) {
     <div class="vscroll" ref={ref} data-vscroll data-margintop="10rem" data-group="search">
       <div class="vtrack page-pad">
         <div data-scrolltop style={{ maxWidth: '60rem', margin: '0 auto 2.4rem' }}>
-          <TextField label="Search" icon="search" type="search" value={q} onInput={setQ} autofocus placeholder="Movies, shows, episodes…" />
+          <TextField label={t('search.label')} icon="search" type="search" value={q} onInput={setQ} autofocus placeholder={t('search.placeholder')} />
           <div class="muted" style={{ fontSize: '1.05rem', margin: '0.8rem 1rem' }}>
-            {busy ? 'Searching…' : res && !res.length ? 'No results' : uiMode.value === 'mobile' ? '' : 'Press A to type · Y jumps here from anywhere on this tab'}
+            {busy ? t('search.busy') : res && !res.length ? t('search.none') : uiMode.value === 'mobile' ? '' : t('search.hint')}
           </div>
         </div>
         {[
-          ['Movies', movies, 'poster'],
-          ['Shows', shows, 'poster'],
-          ['Episodes', eps, 'thumb'],
-        ].map(([title, items, kind]) =>
+          ['Movies', t('tab.movies'), movies, 'poster'],
+          ['Shows', t('tab.shows'), shows, 'poster'],
+          ['Episodes', t('search.episodes'), eps, 'thumb'],
+        ].map(([gid, title, items, kind]) =>
           (items as Item[]).length ? (
-            <section class={`row row-${kind}`} data-group={'s-' + title} data-scrollunit key={title as string}>
+            <section class={`row row-${kind}`} data-group={'s-' + gid} data-scrollunit key={gid as string}>
               <h2 class="row-title">{title as string}</h2>
               <div class="row-viewport" data-hscroll>
                 <div class="row-track">

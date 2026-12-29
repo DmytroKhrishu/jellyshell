@@ -1,7 +1,10 @@
 import { signal, effect } from '@preact/signals';
+import { isLang, setLang, t, tk } from './i18n';
+import type { Lang } from './i18n';
 
 export type HdrMode = 'off' | 'auto';
 export interface Settings {
+  uiLang: Lang; // interface language (lib/i18n); never taken from the browser locale
   hdr: HdrMode;
   matchFrameRate: boolean;
   audioLang: string; // '' = file default
@@ -17,6 +20,7 @@ export interface Settings {
 
 const KEY = 'jellyshell.settings.v1';
 const DEFAULTS: Settings = {
+  uiLang: 'en',
   hdr: 'off',
   matchFrameRate: true,
   audioLang: '',
@@ -42,28 +46,19 @@ export const settings = signal<Settings>(load());
 effect(() => {
   localStorage.setItem(KEY, JSON.stringify(settings.value));
   document.documentElement.classList.toggle('reduce-motion', settings.value.reduceMotion);
+  setLang(isLang(settings.value.uiLang) ? settings.value.uiLang : 'en');
 });
 
 export function updateSettings(p: Partial<Settings>) {
   settings.value = { ...settings.value, ...p };
 }
 
-export const LANGS: [string, string][] = [
-  ['eng', 'English'],
-  ['ukr', 'Ukrainian'],
-  ['rus', 'Russian'],
-  ['ces', 'Czech'],
-  ['deu', 'German'],
-  ['fra', 'French'],
-  ['spa', 'Spanish'],
-  ['ita', 'Italian'],
-  ['pol', 'Polish'],
-  ['jpn', 'Japanese'],
-  ['kor', 'Korean'],
-];
+/** Media languages offered for audio / subtitles (ISO 639-2/T). Names: `lang.*` messages. */
+export const LANGS = ['eng', 'ukr', 'rus', 'ces', 'deu', 'fra', 'spa', 'ita', 'pol', 'jpn', 'kor'] as const;
 
 export function langName(code?: string) {
-  if (!code) return 'Unknown';
-  const hit = LANGS.find(([c]) => c === code || (code === 'cze' && c === 'ces') || (code === 'ger' && c === 'deu') || (code === 'fre' && c === 'fra'));
-  return hit ? hit[1] : code.toUpperCase();
+  if (!code) return t('lang.unknown');
+  const c = code === 'cze' ? 'ces' : code === 'ger' ? 'deu' : code === 'fre' ? 'fra' : code;
+  const hit = LANGS.find((l) => l === c);
+  return hit ? tk(`lang.${hit}`) : code.toUpperCase();
 }

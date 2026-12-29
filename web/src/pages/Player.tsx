@@ -40,6 +40,7 @@ import { nextTiming, noteFinished, segEnd } from '../lib/introskip';
 import { useRemotePlayer } from '../components/RemotePlayer';
 import { useCreditsShelf } from '../components/CreditsShelf';
 import type { SItem } from '../lib/seerr';
+import { errMsg, errText, num, t as tr } from '../lib/i18n';
 
 const HIDE_MS = 8000;
 const WAKE_HINT_MS = 4000;
@@ -133,12 +134,12 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
   // ---------- start ----------
   function errorText(code?: string, msg?: string) {
     const map: Record<string, string> = {
-      openFailed: 'The stream could not be opened.',
-      mediaFailed: 'Playback failed.',
-      videoCodecUnsupported: 'This video codec is not supported on this console.',
-      badAudioTrack: 'This audio track cannot be played.',
+      openFailed: tr('pl.err.openFailed'),
+      mediaFailed: tr('pl.err.mediaFailed'),
+      videoCodecUnsupported: tr('pl.err.videoCodecUnsupported'),
+      badAudioTrack: tr('pl.err.badAudioTrack'),
     };
-    return (code && map[code] ? map[code] + ' ' : '') + (msg ? `(${msg})` : code ? `(${code})` : 'Playback error');
+    return (code && map[code] ? map[code] + ' ' : '') + (msg ? `(${msg})` : code ? `(${code})` : tr('pl.err.other'));
   }
 
   type Pbi = Awaited<ReturnType<typeof getPlaybackInfo>>;
@@ -177,7 +178,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
       log('subs loaded', st.Language, c.length, 'cues');
     } catch (e) {
       log('subs failed', String(e));
-      flash('Subtitles unavailable');
+      flash(tr('pl.subsUnavailable'));
     }
   }
 
@@ -254,10 +255,10 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
             setDecoder(m.summary ?? m.path);
             break;
           case 'error':
-            if (m.code === 'videoCodecSlow') flash('Software decoding — playback may stutter', 4000);
+            if (m.code === 'videoCodecSlow') flash(tr('pl.slowDecode'), 4000);
             else if (m.code === 'mfOpenFailed' || m.code === 'mfFailed') log('native fallback', m.code);
             else if (m.fatal) setErr(errorText(m.code, m.message));
-            else flash(m.message || m.code);
+            else flash(errMsg(m.message || m.code));
             break;
           case 'playbackEnded':
             onEnded();
@@ -406,13 +407,13 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
         const prev = starts.filter((s) => s < p - 3000);
         target = prev.length ? prev[prev.length - 1] : 0;
       }
-      if (target === undefined) return flash('Last chapter');
+      if (target === undefined) return flash(tr('pl.lastChapter'));
       const ch = chapters[starts.indexOf(target)];
       seekTo(target);
-      flash(ch?.Name && !/^chapter \d+$/i.test(ch.Name) ? ch.Name : `Chapter ${starts.indexOf(target) + 1}`, 1600);
+      flash(ch?.Name && !/^chapter \d+$/i.test(ch.Name) ? ch.Name : tr('pl.chapter', { n: starts.indexOf(target) + 1 }), 1600);
     } else {
       seekTo(p + dir * 600_000);
-      flash(dir > 0 ? '+10 min' : '−10 min');
+      flash(dir > 0 ? tr('pl.plus10min') : tr('pl.minus10min'));
     }
   };
 
@@ -598,7 +599,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
         setSess(ns2);
         r.current.sess = ns2;
         loadSubs(ns2, selectIndex, true);
-        flash(subLabel(st) + ' · on', 1800);
+        flash(tr('pl.trackOn', { track: subLabel(st) }), 1800);
       }
     }
     loadSubInfo();
@@ -622,7 +623,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
 
   const syncCurrent = async (index: number) => {
     if (!it || subTask) return;
-    setSubTask('Syncing subtitles to the audio…');
+    setSubTask(tr('sync.busy'));
     showUi();
     try {
       const s0 = r.current.sess;
@@ -641,19 +642,19 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
         // The subtitle runs minutes past the end of the video: no offset can fix that.
         setSubTask(null);
         openSyncAdvice(
-          'These subtitles are for a different cut',
-          `They run to ${fmtMin(res.cut.subtitleEndSeconds)}, but this video is ${fmtMin(res.cut.videoSeconds)} long. Find subtitles made for this release (match the runtime), or adjust by hand.`,
+          tr('sync.otherCut'),
+          tr('sync.otherCutNote', { subs: fmtMin(res.cut.subtitleEndSeconds), video: fmtMin(res.cut.videoSeconds) }),
           index,
         );
       } else if (noFix || off === null) {
         setSubTask(null);
-        openSyncAdvice('No offset found', 'The subtitle may be for a different cut or release. Try Find subtitles…, or move it by hand.', index);
+        openSyncAdvice(tr('sync.noOffset'), tr('sync.noOffsetNote'), index);
       } else {
-        showToast(`Subtitles re-timed (moved ${Math.abs(off).toFixed(2)} s ${off > 0 ? 'later' : 'earlier'})`, 4000);
+        showToast(tr(off > 0 ? 'sync.movedLater' : 'sync.movedEarlier', { s: num(Math.abs(off), 2) }), 4000);
       }
     } catch (e: any) {
       log('subs sync failed', String(e?.message ?? e));
-      showToast('Sync failed: ' + String(e?.message ?? e), 4500);
+      showToast(tr('sync.failed', { err: errText(e) }), 4500);
     } finally {
       setSubTask(null);
     }
@@ -663,11 +664,11 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
   const openSyncAdvice = (title: string, note: string, index: number) => {
     if (!it) return;
     const opts: Opt[] = [
-      { label: 'Find subtitles…', value: 'find', action: true, icon: 'findSubs' },
-      { label: 'Show earlier', value: 'earlier', action: true, keep: true, sub: '−0.5 s', icon: 'chevLeft' },
-      { label: 'Show later', value: 'later', action: true, keep: true, sub: '+0.5 s', icon: 'chevRight' },
-      { label: 'Reset timing', value: 'reset', action: true, keep: true, sub: fmtOffset(subOffset(it.Id)), icon: 'undo' },
-      { label: 'Close', value: 'close', action: true, icon: 'close' },
+      { label: tr('track.findSubs'), value: 'find', action: true, icon: 'findSubs' },
+      { label: tr('sync.earlier'), value: 'earlier', action: true, keep: true, sub: tr('sync.minus'), icon: 'chevLeft' },
+      { label: tr('sync.later'), value: 'later', action: true, keep: true, sub: tr('sync.plus'), icon: 'chevRight' },
+      { label: tr('sync.reset'), value: 'reset', action: true, keep: true, sub: fmtOffset(subOffset(it.Id)), icon: 'undo' },
+      { label: tr('common.close'), value: 'close', action: true, icon: 'close' },
     ];
     log('subs sync advice', { title, index });
     openPicker([
@@ -689,15 +690,15 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
 
   const removeOurs = async (index: number) => {
     if (!it || subTask) return;
-    setSubTask('Removing subtitle…');
+    setSubTask(tr('subs.removing'));
     try {
       const res = await deleteSub(it.Id, index);
       log('subs deleted', res.deleted);
       setSub(-1, false); // not a choice: don't turn subtitles off for the whole series
       await refreshStreams(null);
-      showToast('Subtitle removed', 2500);
+      showToast(tr('subs.removed'), 2500);
     } catch (e: any) {
-      showToast('Remove failed: ' + String(e?.message ?? e), 4000);
+      showToast(tr('subs.removeFailed', { err: errText(e) }), 4000);
     } finally {
       setSubTask(null);
     }
@@ -720,38 +721,38 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
     const ours = curSub?.Path && info?.subtitles.some((x) => x.ours && x.path === curSub.Path);
     const manage = info ? info.canManage : caps.value?.subtitleTools ?? true;
     const subOpts: Opt[] = [
-      { label: 'Off', value: '-1', selected: sess.subIndex < 0 },
-      ...subs.map((x) => ({ label: subLabel(x), value: String(x.Index), sub: x.IsTextSubtitleStream ? (x.IsExternal ? 'External' : undefined) : 'burn-in', selected: x.Index === sess.subIndex })),
+      { label: tr('track.subsOff'), value: '-1', selected: sess.subIndex < 0 },
+      ...subs.map((x) => ({ label: subLabel(x), value: String(x.Index), sub: x.IsTextSubtitleStream ? (x.IsExternal ? tr('track.external') : undefined) : tr('track.burnIn'), selected: x.Index === sess.subIndex })),
     ];
-    if (manage) subOpts.push({ label: 'Find subtitles…', value: 'find', action: true, icon: 'findSubs' });
+    if (manage) subOpts.push({ label: tr('track.findSubs'), value: 'find', action: true, icon: 'findSubs' });
     if (manage && curSub?.IsExternal) {
       const cut = info?.subtitles.find((x) => x.path === curSub.Path)?.cut;
-      subOpts.push({ label: 'Fix timing (sync to audio)', value: 'sync', action: true, icon: 'fixTiming', sub: subTask ? 'busy' : cut?.likelyOtherCut ? 'made for another cut' : undefined });
+      subOpts.push({ label: tr('sync.fix'), value: 'sync', action: true, icon: 'fixTiming', sub: subTask ? tr('sync.fixBusy') : cut?.likelyOtherCut ? tr('sync.fixOtherCut') : undefined });
     }
     if (sess.subIndex >= 0 && curSub?.IsTextSubtitleStream) {
       const off = subOffset(it!.Id);
-      subOpts.push({ label: 'Show earlier', value: 'earlier', action: true, keep: true, sub: '−0.5 s', icon: 'chevLeft' });
-      subOpts.push({ label: 'Show later', value: 'later', action: true, keep: true, sub: '+0.5 s', icon: 'chevRight' });
-      subOpts.push({ label: 'Reset timing', value: 'reset', action: true, keep: true, sub: fmtOffset(off), icon: 'undo' });
+      subOpts.push({ label: tr('sync.earlier'), value: 'earlier', action: true, keep: true, sub: tr('sync.minus'), icon: 'chevLeft' });
+      subOpts.push({ label: tr('sync.later'), value: 'later', action: true, keep: true, sub: tr('sync.plus'), icon: 'chevRight' });
+      subOpts.push({ label: tr('sync.reset'), value: 'reset', action: true, keep: true, sub: fmtOffset(off), icon: 'undo' });
     }
-    if (manage && ours) subOpts.push({ label: 'Remove this download', value: 'remove', action: true, icon: 'trash' });
+    if (manage && ours) subOpts.push({ label: tr('subs.removeOurs'), value: 'remove', action: true, icon: 'trash' });
     const timingRow = () => subOpts.find((o) => o.value === 'reset');
     // Audio boost / Night mode rows (cycle in place, remembered per user, applied live: lib/audioboost.ts).
     const audioOpts: Opt[] = audios.map((a) => ({ label: audioLabel(a), value: String(a.Index), selected: a.Index === sess.audioIndex }));
     const boostOk = boostAvailable();
-    audioOpts.push({ label: 'Audio boost', value: 'boost', action: true, keep: true, icon: 'boost', sub: boostOk ? '' : 'Not available on this browser' });
-    if (boostOk) audioOpts.push({ label: 'Night mode', value: 'night', action: true, keep: true, icon: 'night', sub: '' });
+    audioOpts.push({ label: tr('pl.boost'), value: 'boost', action: true, keep: true, icon: 'boost', sub: boostOk ? '' : tr('pl.boostNa') });
+    if (boostOk) audioOpts.push({ label: tr('pl.night'), value: 'night', action: true, keep: true, icon: 'night', sub: '' });
     const boostRows = () => {
       const b = audioOpts.find((o) => o.value === 'boost');
       const n = audioOpts.find((o) => o.value === 'night');
-      if (b && boostOk) b.sub = boostLabel(audioBoost.value.db) + (boostAck.value && !boostAck.value.applied ? ' · ' + (boostAck.value.reason ?? 'not applied') : '');
-      if (n) n.sub = audioBoost.value.night ? 'On' : 'Off';
+      if (b && boostOk) b.sub = boostLabel(audioBoost.value.db) + (boostAck.value && !boostAck.value.applied ? ' · ' + (boostAck.value.reason ? errText(boostAck.value.reason) : tr('pl.boostNotApplied')) : '');
+      if (n) n.sub = audioBoost.value.night ? tr('common.on') : tr('common.off');
     };
     boostRows();
     openPicker(
       [
         {
-          title: 'Audio',
+          title: tr('track.audio'),
           icon: 'audio',
           options: audioOpts,
           onPick: (v) => {
@@ -759,14 +760,14 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
               if (v === 'boost') setBoost({ db: BOOST_STEPS[(BOOST_STEPS.indexOf(audioBoost.value.db) + 1) % BOOST_STEPS.length] });
               else setBoost({ night: !audioBoost.value.night });
               boostRows();
-              flash(v === 'boost' ? 'Audio boost ' + boostLabel(audioBoost.value.db) : 'Night mode ' + (audioBoost.value.night ? 'on' : 'off'));
+              flash(v === 'boost' ? tr('pl.boostFlash', { level: boostLabel(audioBoost.value.db) }) : audioBoost.value.night ? tr('pl.nightOn') : tr('pl.nightOff'));
               return;
             }
             setAudio(+v);
           },
         },
         {
-          title: 'Subtitles',
+          title: tr('track.subtitles'),
           icon: 'subtitles',
           options: subOpts,
           onPick: (v) => {
@@ -817,12 +818,12 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
     if (s.subIndex >= 0) {
       lastSub.current = s.subIndex;
       setSub(-1);
-      flash('Subtitles off');
+      flash(tr('pl.subsOff'));
     } else {
       const want = lastSub.current >= 0 ? lastSub.current : subs.find((x) => x.IsTextSubtitleStream)?.Index;
-      if (want === undefined) return flash('No subtitles');
+      if (want === undefined) return flash(tr('pl.noSubs'));
       setSub(want);
-      flash('Subtitles on');
+      flash(tr('pl.subsOn'));
     }
   };
 
@@ -982,7 +983,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
         r.current.lastInput = performance.now();
         const d = e.key === 'ArrowRight' ? 10_000 : -10_000;
         seekTo((r.current.preview ?? r.current.pos) + d);
-        flash(d > 0 ? '+10 s' : '−10 s', 700);
+        flash(tr(d > 0 ? 'pl.plusSec' : 'pl.minusSec', { n: 10 }), 700);
       } else if (e.key === 'f' && !e.repeat) {
         e.preventDefault();
         e.stopPropagation();
@@ -1044,7 +1045,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
   // A fatal error in PiP: toast and close (no error panel in a corner window).
   useEffect(() => {
     if (!inPip || !err) return;
-    showToast("Can't play this: " + err, 5000);
+    showToast(tr('pl.cantPlayToast', { err: errText(err) }), 5000);
     exit();
   }, [inPip, err]);
 
@@ -1126,8 +1127,8 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
         <div class="p-start">
           <div class="spinner" />
           <div class="p-start-title">{it ? (it.Type === 'Episode' ? `${it.SeriesName} · ${episodeLabel(it)}` : it.Name) : ''}</div>
-          <div class="p-start-label">Starting…</div>
-          <div class={'p-start-hint' + (wakeHint ? ' on' : '')}>Waking up the media drive…</div>
+          <div class="p-start-label">{tr('pl.starting')}</div>
+          <div class={'p-start-hint' + (wakeHint ? ' on' : '')}>{tr('pl.waking')}</div>
         </div>
       )}
       {loading && !starting && (
@@ -1138,14 +1139,14 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
       {err && (
         <div class="p-status">
           <div class="p-error">
-            <b>Can't play this</b>
-            {err}
+            <b>{tr('pl.cantPlay')}</b>
+            {errMsg(err)}
             <div class="btn-row" style={{ justifyContent: 'center', marginTop: '1.4rem' }}>
               <div class="btn focusable" tabIndex={-1} data-autofocus ref={(el) => { if (el && !current()) focusEl(el); }} onClick={() => it && start(it, r.current.pos, sess?.audioIndex, sess?.subIndex ?? -1, true)}>
-                Try transcoding
+                {tr('pl.tryTranscoding')}
               </div>
               <div class="btn focusable" tabIndex={-1} onClick={exit}>
-                Back
+                {tr('common.back')}
               </div>
             </div>
           </div>
@@ -1161,7 +1162,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
 
       {activeSeg && (
         <div class="btn skip-btn focusable" tabIndex={-1} onClick={skipSeg}>
-          Skip {activeSeg.Type === 'Recap' ? 'Recap' : activeSeg.Type === 'Preview' ? 'Preview' : 'Intro'} <Icon name="chevRight" />
+          {tr(activeSeg.Type === 'Recap' ? 'pl.skipRecap' : activeSeg.Type === 'Preview' ? 'pl.skipPreview' : 'pl.skipIntro')} <Icon name="chevRight" />
         </div>
       )}
       {!activeSeg && !showNext && autoSkip.undo}
@@ -1185,7 +1186,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
           </div>
           <div class="p-clock">
             {fmtTime()}
-            {dur > 0 && <small>Ends at {endsAtLabel}</small>}
+            {dur > 0 && <small>{tr('detail.endsAt', { time: endsAtLabel })}</small>}
           </div>
         </div>
         <div class="p-bottom">
@@ -1209,7 +1210,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
             <span>−{fmtClock(remaining)}</span>
           </div>
           <div class="p-controls" data-group="pcontrols">
-            <div class="btn icon focusable pp-play" tabIndex={-1} onClick={togglePause} title="Play/Pause">
+            <div class="btn icon focusable pp-play" tabIndex={-1} onClick={togglePause} title={tr('pl.playPause')}>
               <Icon name={state === 'Paused' ? 'play' : 'pause'} fill />
             </div>
             {(audios.length > 1 || subs.length > 0 || boostAvailable()) && (
@@ -1217,7 +1218,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
                 class={'btn icon focusable p-tracks' + ((sess?.subIndex ?? -1) >= 0 ? ' subs-on' : '')}
                 tabIndex={-1}
                 data-fkey="p-tracks"
-                title={(sess?.subIndex ?? -1) >= 0 ? 'Audio & Subtitles (subtitles on)' : 'Audio & Subtitles'}
+                title={(sess?.subIndex ?? -1) >= 0 ? tr('pl.audioSubsOn') : tr('detail.audioSubs')}
                 onClick={() => openTracks()}
               >
                 <Icon name="subtitles" />
@@ -1225,46 +1226,46 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
               </div>
             )}
             {toneMapped && picture.value?.canEdit && (
-              <div class="btn icon focusable" tabIndex={-1} data-fkey="p-picture" title="Picture (HDR brightness)" onClick={openPicture}>
+              <div class="btn icon focusable" tabIndex={-1} data-fkey="p-picture" title={tr('pl.picture')} onClick={openPicture}>
                 <Icon name="brightness" />
               </div>
             )}
             {it?.Type === 'Episode' && it.SeriesId && (
-              <div class="btn icon focusable" tabIndex={-1} data-fkey="p-episodes" title="Episodes" onClick={() => setShowEps(true)}>
+              <div class="btn icon focusable" tabIndex={-1} data-fkey="p-episodes" title={tr('pl.episodes')} onClick={() => setShowEps(true)}>
                 <Icon name="episodes" />
               </div>
             )}
             {next && (
               <div class="btn focusable" tabIndex={-1} onClick={() => playNext(next)}>
                 <Icon name="next" />
-                Next Episode
+                {tr('pl.nextEpisode')}
               </div>
             )}
             <div class="spacer" />
-            <div class={'btn icon focusable info-btn' + (showInfo ? ' on' : '')} tabIndex={-1} title="Playback info" onClick={() => setShowInfo((v) => !v)}>
+            <div class={'btn icon focusable info-btn' + (showInfo ? ' on' : '')} tabIndex={-1} title={tr('pl.info')} onClick={() => setShowInfo((v) => !v)}>
               <Icon name="info" />
             </div>
             {pipSupported() && !err && (
-              <div class="btn icon focusable pip-btn" tabIndex={-1} data-fkey="p-pip" title="Picture in picture (Menu)" onClick={goPip}>
+              <div class="btn icon focusable pip-btn" tabIndex={-1} data-fkey="p-pip" title={tr('pl.pip')} onClick={goPip}>
                 <Icon name="pip" />
               </div>
             )}
             {!isNative && !isAndroidTV && (document.fullscreenEnabled || (document as any).webkitFullscreenEnabled) && (
-              <div class="btn icon focusable fs-btn" tabIndex={-1} title="Fullscreen (F)" onClick={() => toggleFullscreen().then(() => setFsTick((n) => n + 1))}>
+              <div class="btn icon focusable fs-btn" tabIndex={-1} title={tr('pl.fullscreen')} onClick={() => toggleFullscreen().then(() => setFsTick((n) => n + 1))}>
                 <Icon name={document.fullscreenElement ? 'fullscreenExit' : 'fullscreen'} />
               </div>
             )}
           </div>
           {showInfo && sess && (
             <div class="p-info">
-              <InfoRow k="Playback" v={sess.playMethod === 'DirectPlay' ? 'Direct Play' : sess.playMethod === 'DirectStream' ? 'Direct Stream' : 'Transcode'} />
-              <InfoRow k="Container" v={sess.playMethod === 'DirectPlay' ? sess.source.Container?.toUpperCase() : 'HLS'} />
-              <InfoRow k="Video" v={[vInfo?.Codec?.toUpperCase(), vInfo?.VideoRangeType && vInfo.VideoRangeType !== 'SDR' ? vInfo.VideoRangeType : '', vInfo?.Width ? `${vInfo.Width}×${vInfo.Height}` : ''].filter(Boolean).join(' · ')} />
-              {videoSize && <InfoRow k="Output" v={videoSize} />}
-              <InfoRow k="Audio" v={aInfo ? audioLabel(aInfo) : ''} />
-              <InfoRow k="Decoder" v={decoder} />
-              {sess.source.Bitrate ? <InfoRow k="Bitrate" v={`${(sess.source.Bitrate / 1e6).toFixed(1)} Mbps`} /> : null}
-              {transcodeReasons && <InfoRow k="Reason" v={transcodeReasons} />}
+              <InfoRow k={tr('pl.inf.playback')} v={sess.playMethod === 'DirectPlay' ? tr('pl.inf.direct') : sess.playMethod === 'DirectStream' ? tr('pl.inf.stream') : tr('pl.inf.transcode')} />
+              <InfoRow k={tr('pl.inf.container')} v={sess.playMethod === 'DirectPlay' ? sess.source.Container?.toUpperCase() : 'HLS'} />
+              <InfoRow k={tr('pl.inf.video')} v={[vInfo?.Codec?.toUpperCase(), vInfo?.VideoRangeType && vInfo.VideoRangeType !== 'SDR' ? vInfo.VideoRangeType : '', vInfo?.Width ? `${vInfo.Width}×${vInfo.Height}` : ''].filter(Boolean).join(' · ')} />
+              {videoSize && <InfoRow k={tr('pl.inf.output')} v={videoSize} />}
+              <InfoRow k={tr('pl.inf.audio')} v={aInfo ? audioLabel(aInfo) : ''} />
+              <InfoRow k={tr('pl.inf.decoder')} v={decoder} />
+              {sess.source.Bitrate ? <InfoRow k={tr('pl.inf.bitrate')} v={tr('unit.mbps', { n: num(sess.source.Bitrate / 1e6, 1) })} /> : null}
+              {transcodeReasons && <InfoRow k={tr('pl.inf.reason')} v={transcodeReasons} />}
             </div>
           )}
         </div>

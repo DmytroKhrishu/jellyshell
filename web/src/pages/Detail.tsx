@@ -24,6 +24,7 @@ import { PersonCard } from '../components/PersonCard';
 import { MoreLikeThis, SameWorldRow, useTmdbExtras } from '../components/FranchiseRows';
 import { RequestSeasonsButton } from '../components/RequestSeasons';
 import type { ComponentChildren } from 'preact';
+import { errText, num, seasonName, t } from '../lib/i18n';
 import '../styles/seasons.css';
 
 export function Detail({ id, seasonId, active }: { id: string; seasonId?: string; active: boolean }) {
@@ -53,7 +54,7 @@ export function Detail({ id, seasonId, active }: { id: string; seasonId?: string
     return () => cancelAnimationFrame(id);
   }, [active, it?.Id]);
 
-  if (error) return <div class="page-pad err">Couldn't load item: {error.message}</div>;
+  if (error) return <div class="page-pad err">{t('detail.error', { err: errText(error) })}</div>;
   if (!it) return <DetailSkeleton />;
 
   return (
@@ -96,13 +97,13 @@ function MetaLine({ it }: { it: Item }) {
       {it.ProductionYear && <span>{it.ProductionYear}{it.Type === 'Series' && it.Status === 'Continuing' ? '–' : ''}</span>}
       {it.OfficialRating && <span class="badge">{it.OfficialRating}</span>}
       {!!it.RunTimeTicks && it.Type !== 'Series' && <span>{fmtRuntime(it.RunTimeTicks)}</span>}
-      {it.Type === 'Series' && it.ChildCount ? <span>{it.ChildCount} season{it.ChildCount > 1 ? 's' : ''}</span> : null}
+      {it.Type === 'Series' && it.ChildCount ? <span>{t('n.seasons', { n: it.ChildCount })}</span> : null}
       {it.CommunityRating && (
         <span>
-          <Icon name="star" class="star" /> {it.CommunityRating.toFixed(1)}
+          <Icon name="star" class="star" /> {num(it.CommunityRating, 1)}
         </span>
       )}
-      {it.CriticRating && <span title="Critic rating">Critics {it.CriticRating}%</span>}
+      {it.CriticRating && <span title={t('detail.criticRating')}>{t('detail.critics', { n: it.CriticRating })}</span>}
       {badges.length > 0 && (
         <span class="badges">
           {badges.map((b) => (
@@ -110,7 +111,7 @@ function MetaLine({ it }: { it: Item }) {
           ))}
         </span>
       )}
-      {ends && it.Type !== 'Series' && <span class="muted">Ends at {ends}</span>}
+      {ends && it.Type !== 'Series' && <span class="muted">{t('detail.endsAt', { time: ends })}</span>}
     </div>
   );
 }
@@ -149,19 +150,19 @@ function Head({ it, active, onChanged, playTarget, seasonId, more }: { it: Item;
     openPicker(
       [
         {
-          title: 'Audio',
+          title: t('track.audio'),
           icon: 'audio',
           options: auds.map((s) => ({ label: audioLabel(s), value: String(s.Index), selected: s.Index === sel.audio })),
           onPick: (v) => rememberAudio(target, all, +v),
         },
         {
-          title: 'Subtitles',
+          title: t('track.subtitles'),
           icon: 'subtitles',
           options: [
-            { label: 'Off', value: '-1', selected: sel.sub === -1 },
-            ...subs.map((s) => ({ label: subLabel(s), value: String(s.Index), sub: s.IsExternal ? 'External' : s.Codec?.toUpperCase(), selected: s.Index === sel.sub })),
-            ...((target.Type === 'Episode' || target.Type === 'Movie') && caps.value?.subtitleTools !== false ? [{ label: 'Find subtitles…', value: 'find', action: true, icon: 'findSubs' as const }] : []),
-            ...(it.Type === 'Series' && caps.value?.subtitleTools !== false ? [{ label: 'Download for season or series…', value: 'bulk', action: true, icon: 'downloads' as const }] : []),
+            { label: t('track.subsOff'), value: '-1', selected: sel.sub === -1 },
+            ...subs.map((s) => ({ label: subLabel(s), value: String(s.Index), sub: s.IsExternal ? t('track.external') : s.Codec?.toUpperCase(), selected: s.Index === sel.sub })),
+            ...((target.Type === 'Episode' || target.Type === 'Movie') && caps.value?.subtitleTools !== false ? [{ label: t('track.findSubs'), value: 'find', action: true, icon: 'findSubs' as const }] : []),
+            ...(it.Type === 'Series' && caps.value?.subtitleTools !== false ? [{ label: t('detail.bulkSubs'), value: 'bulk', action: true, icon: 'downloads' as const }] : []),
           ],
           onPick: (v) => {
             if (v === 'bulk') return openSeriesSubs(it, seasonId);
@@ -188,17 +189,17 @@ function Head({ it, active, onChanged, playTarget, seasonId, more }: { it: Item;
       if (kind === 'played') {
         const v = !it.UserData?.Played;
         it.UserData = { ...it.UserData, ...(await setPlayed(it.Id, v)) };
-        showToast(v ? 'Marked as watched' : 'Marked as unwatched');
+        showToast(v ? t('act.watchedDone') : t('act.unwatchedDone'));
       } else {
         const v = !it.UserData?.IsFavorite;
         it.UserData = { ...it.UserData, ...(await setFavorite(it.Id, v)) };
-        showToast(v ? 'Added to favorites' : 'Removed from favorites');
+        showToast(v ? t('act.favAdded') : t('act.favRemoved'));
       }
       force((n) => n + 1);
       onChanged();
     } catch (e) {
       log('toggle failed', kind, String(e));
-      showToast('Action failed');
+      showToast(t('act.failed'));
     }
   };
 
@@ -217,36 +218,36 @@ function Head({ it, active, onChanged, playTarget, seasonId, more }: { it: Item;
       <div class="btn-row" data-group="actions">
         <div class="btn focusable" tabIndex={-1} data-autofocus data-fkey="act-play" onClick={() => playItem(target)}>
           <Icon name="play" fill />
-          {playTarget && playTarget !== it ? (resumable ? `Resume ${episodeLabel(target)}` : `Play ${episodeLabel(target)}`) : resumable ? 'Resume' : 'Play'}
+          {playTarget && playTarget !== it ? t(resumable ? 'act.resumeEp' : 'act.playEp', { ep: episodeLabel(target) }) : resumable ? t('act.resume') : t('act.play')}
         </div>
         {resumable && (
           <div class="btn focusable" tabIndex={-1} onClick={() => playItem(target, true)}>
-            <Icon name="restart" /> Restart
+            <Icon name="restart" /> {t('act.restart')}
           </div>
         )}
         {target.Type !== 'Series' && hasTracks && (
           <div class="btn focusable" tabIndex={-1} onClick={tracks}>
             <Icon name="subtitles" />
-            Audio & Subtitles
+            {t('detail.audioSubs')}
           </div>
         )}
-        <div class={'btn icon focusable' + (it.UserData?.Played ? ' on' : '')} tabIndex={-1} onClick={() => toggle('played')} title={it.UserData?.Played ? 'Watched' : 'Mark watched'} aria-label="Watched">
+        <div class={'btn icon focusable' + (it.UserData?.Played ? ' on' : '')} tabIndex={-1} onClick={() => toggle('played')} title={it.UserData?.Played ? t('detail.watched') : t('detail.markWatched')} aria-label={t('detail.watched')}>
           <Icon name="watched" />
         </div>
-        <div class={'btn icon focusable' + (it.UserData?.IsFavorite ? ' on' : '')} tabIndex={-1} onClick={() => toggle('fav')} title="Favorite" aria-label="Favorite">
+        <div class={'btn icon focusable' + (it.UserData?.IsFavorite ? ' on' : '')} tabIndex={-1} onClick={() => toggle('fav')} title={t('detail.favorite')} aria-label={t('detail.favorite')}>
           <Icon name="heart" class="ico-heart" />
         </div>
         {isEp && it.SeriesId && (
           <div class="btn focusable" tabIndex={-1} onClick={() => push({ name: 'item', id: it.SeriesId!, seasonId: it.SeasonId })}>
             <Icon name="shows" />
-            Go to Series
+            {t('detail.goSeries')}
           </div>
         )}
         {more}
       </div>
       {resumable && !!target.RunTimeTicks && (
         <div class="resume-note">
-          {fmtClock(pos / TICKS_PER_MS)} of {fmtClock(target.RunTimeTicks / TICKS_PER_MS)} watched
+          {t('detail.watchedOf', { pos: fmtClock(pos / TICKS_PER_MS), dur: fmtClock(target.RunTimeTicks / TICKS_PER_MS) })}
         </div>
       )}
     </div>
@@ -262,7 +263,7 @@ function Extras({ it }: { it: Item }) {
     <>
       {cast.length > 0 && (
         <section class="row" data-group={'cast-' + it.Id} data-scrollunit>
-          <h2 class="row-title">Cast</h2>
+          <h2 class="row-title">{t('detail.cast')}</h2>
           <div class="row-viewport" data-hscroll>
             <div class="row-track people">
               {cast.map((p) => (
@@ -311,12 +312,12 @@ function SeriesBody({ series, active, initialSeason, rev, onChanged }: { series:
     try {
       const ud = await setPlayed(s.Id, !played);
       s.UserData = { ...s.UserData, ...ud };
-      showToast(`${s.Name}: ${played ? 'marked as unwatched' : 'marked as watched'}`);
+      showToast(t(played ? 'detail.seasonUnwatched' : 'detail.seasonWatched', { season: seasonName(s.Name) }));
       log('season played', s.Name, !played);
       onChanged();
     } catch (err) {
       log('season played failed', String(err));
-      showToast('Action failed');
+      showToast(t('act.failed'));
     } finally {
       setBusy(null);
     }
@@ -365,7 +366,7 @@ function SeriesBody({ series, active, initialSeason, rev, onChanged }: { series:
                 class={'pill focusable season-pill' + (s.Id === seasonId ? ' selected' : '') + (played ? ' played' : '')}
                 tabIndex={-1}
                 data-fkey={'season-' + s.Id}
-                title={played ? 'Watched' : undefined}
+                title={played ? t('detail.watched') : undefined}
                 onFocus={() => setSeasonId(s.Id)}
                 onClick={() => {
                   setSeasonId(s.Id);
@@ -377,7 +378,7 @@ function SeriesBody({ series, active, initialSeason, rev, onChanged }: { series:
                   class={'season-check' + (busy === s.Id ? ' busy' : '')}
                   role="checkbox"
                   aria-checked={played}
-                  title={played ? 'Mark as unwatched' : 'Mark as watched'}
+                  title={played ? t('act.markUnwatched') : t('act.markWatched')}
                   onClick={(e) => {
                     e.stopPropagation();
                     togglePlayed(s);
@@ -385,7 +386,7 @@ function SeriesBody({ series, active, initialSeason, rev, onChanged }: { series:
                 >
                   <Icon name={busy === s.Id ? 'busy' : played ? 'watched' : 'unwatched'} />
                 </span>
-                {s.Name}
+                {seasonName(s.Name)}
               </div>
             );
           })}
@@ -394,12 +395,12 @@ function SeriesBody({ series, active, initialSeason, rev, onChanged }: { series:
       {ss && ss.Items.length > 0 && (
         <div class={'season-hint' + (focusedKey.value?.startsWith('season-') ? ' on' : '')}>
           <span class="season-hint-key">X</span>
-          {ss.Items.find((x) => 'season-' + x.Id === focusedKey.value)?.UserData?.Played ? 'Mark season as unwatched' : 'Mark season as watched'}
+          {ss.Items.find((x) => 'season-' + x.Id === focusedKey.value)?.UserData?.Played ? t('detail.seasonMarkUnwatched') : t('detail.seasonMarkWatched')}
         </div>
       )}
       <div ref={epRow}>
         {eps && (
-          <Row title={`${eps.Items.length} Episodes`} id={'eps-' + seasonId} kind="thumb">
+          <Row title={t('n.episodesTitle', { n: eps.Items.length })} id={'eps-' + seasonId} kind="thumb">
             {eps.Items.map((e) => (
               <EpisodeCard key={e.Id} ep={e} isNext={e.Id === next?.Id} />
             ))}
@@ -419,7 +420,7 @@ function EpisodeCard({ ep, isNext }: { ep: Item; isNext: boolean }) {
         kind="thumb"
         fkey={'ep-' + ep.Id}
         title={`${ep.IndexNumber ?? ''}. ${ep.Name}`}
-        subtitle={[fmtRuntime(ep.RunTimeTicks), isNext ? 'Up next' : ''].filter(Boolean).join(' · ')}
+        subtitle={[fmtRuntime(ep.RunTimeTicks), isNext ? t('detail.upNext') : ''].filter(Boolean).join(' · ')}
         autofocus={isNext}
         onSelect={() => playItem(ep)}
         extra={ep.Overview && <div class="ep-overview">{ep.Overview}</div>}

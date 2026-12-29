@@ -10,8 +10,7 @@ import { franchise, recommendations, seerrRows, tmdbKey } from '../lib/franchise
 import { MS, SItem } from '../lib/seerr';
 import { SCard } from '../pages/Requests';
 import { openTmdb } from '../pages/Tmdb';
-
-export const SAME_WORLD = 'From the Same World';
+import { t } from '../lib/i18n';
 
 interface TmdbExtras {
   world: SItem[];
@@ -62,7 +61,7 @@ function withLib(it: SItem, lib: Map<string, Item>): SItem {
 export function SameWorldRow({ x, gid }: { x: TmdbExtras | null; gid: string }) {
   if (!x?.world.length) return null;
   return (
-    <Row title={SAME_WORLD} id={'world-' + gid} lockEnds>
+    <Row title={t('detail.sameWorld')} id={'world-' + gid} lockEnds>
       {x.world.map((it) => (
         <SCard key={tmdbKey(it)} it={withLib(it, x.lib)} fkey={`world-${it.mediaType}-${it.id}`} onSelect={() => openSItem(it, x.lib)} onFocus={() => {}} />
       ))}
@@ -98,7 +97,7 @@ export function MoreLikeThis({ it, sim, x, ready }: { it: Item; sim: ItemsResult
   const libCards = x?.late ? [...simItems, ...libRecs.filter((l) => !simItems.some((s) => s.Id === l.Id))] : [...libRecs, ...restSim];
   if (!libCards.length && !tmdbRecs.length) return null;
   return (
-    <Row title="More Like This" id={'sim-' + it.Id} lockEnds>
+    <Row title={t('detail.moreLikeThis')} id={'sim-' + it.Id} lockEnds>
       {libCards.map((s) => (
         <Card key={s.Id} item={s} kind="poster" fkey={'sim-' + s.Id} onSelect={(i) => openItem(i)} />
       ))}

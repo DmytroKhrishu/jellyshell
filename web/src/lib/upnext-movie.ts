@@ -19,6 +19,7 @@
 import { Item, ItemsResult, TICKS_PER_MS, api, auth } from './jellyfin';
 import { Segment } from './playback';
 import { log } from './log';
+import { t } from './i18n';
 import { SItem } from './seerr';
 import { franchise, seerrRows, tmdbKey } from './franchise';
 import { libraryIndex } from './person';
@@ -73,8 +74,8 @@ export interface ShelfItem {
   /** Library item; absent for a TMDB-only franchise title (then `tmdb` is set and A opens its TMDB page). */
   item?: Item;
   tmdb?: SItem;
-  /** Short card subtitle ("Next part · 2013"); undefined = the card's default (year). */
-  note?: string;
+  /** Short card subtitle ("Next part · 2013"), read while rendering (interface language); undefined = the card's default (year). */
+  note?: () => string;
   why: 'collection-next' | 'collection-prev' | 'world' | 'similar';
 }
 
@@ -167,27 +168,26 @@ export async function relatedForPlayer(item: Item, max = 16): Promise<ShelfItem[
   const yr = (it: Item) => (it.ProductionYear ? ' · ' + it.ProductionYear : '');
   const out: ShelfItem[] = [];
   const seen = new Set<string>([item.Id]);
-  const add = (it: Item, why: ShelfItem['why'], note?: string) => {
+  const add = (it: Item, why: ShelfItem['why'], note?: () => string) => {
     if (seen.has(it.Id) || out.length >= max) return;
     seen.add(it.Id);
     out.push({ key: it.Id, item: it, why, note });
   };
-  const addExt = (t: SItem) => {
-    const k = 'tmdb-' + tmdbKey(t);
+  const addExt = (x: SItem) => {
+    const k = 'tmdb-' + tmdbKey(x);
     if (seen.has(k) || out.length >= max) return;
     seen.add(k);
-    const y = (t.releaseDate || t.firstAirDate || '').slice(0, 4);
-    const label = t.mediaType === 'tv' ? 'Series' : 'Movie';
-    out.push({ key: k, tmdb: t, why: 'world', note: label + (y && y !== '9999' ? ' · ' + y : '') });
+    const y = (x.releaseDate || x.firstAirDate || '').slice(0, 4);
+    out.push({ key: k, tmdb: x, why: 'world', note: () => (x.mediaType === 'tv' ? t('kind.series') : t('kind.movie')) + (y && y !== '9999' ? ' · ' + y : '') });
   };
-  after.forEach((it, k) => add(it, 'collection-next', (k === 0 ? 'Next part' : 'Later part') + yr(it)));
+  after.forEach((it, k) => add(it, 'collection-next', () => (k === 0 ? t('shelf.next') : t('shelf.later')) + yr(it)));
   // Same world (spin-off shows, specials): library copies first, then a few TMDB-only titles (open their TMDB page).
-  world.lib.filter((it) => it.Id !== item.Id).forEach((it) => add(it, 'world', (it.Type === 'Series' ? 'Series' : 'Same world') + yr(it)));
+  world.lib.filter((it) => it.Id !== item.Id).forEach((it) => add(it, 'world', () => (it.Type === 'Series' ? t('kind.series') : t('shelf.world')) + yr(it)));
   world.ext.slice(0, WORLD_EXT_MAX).forEach(addExt);
-  before.filter(unwatched).forEach((it) => add(it, 'collection-prev', 'Earlier part' + yr(it)));
+  before.filter(unwatched).forEach((it) => add(it, 'collection-prev', () => t('shelf.earlier') + yr(it)));
   // Similar: Jellyfin's order (best match first) with unwatched titles ahead of watched ones.
   sim.filter(unwatched).forEach((it) => add(it, 'similar'));
-  before.filter((it) => !unwatched(it)).forEach((it) => add(it, 'collection-prev', 'Earlier part' + yr(it)));
+  before.filter((it) => !unwatched(it)).forEach((it) => add(it, 'collection-prev', () => t('shelf.earlier') + yr(it)));
   sim.filter((it) => !unwatched(it)).forEach((it) => add(it, 'similar'));
   log('credits shelf: related', { item: item.Name, parts: parts.length, next: after.length, similar: sim.length, world: world.lib.length + '+' + world.ext.length, shown: out.length });
   return out;

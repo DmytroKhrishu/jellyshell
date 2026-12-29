@@ -14,11 +14,12 @@ import { log } from '../lib/log';
 import { caps } from '../lib/caps';
 import { isNative } from '../lib/bridge';
 import { isAndroidTV } from '../lib/mode';
-import { AVAIL_LABEL, SItem, availability, getDetail, me as getMe, ratings, related, titleOf, tmdbImg, yearOf, Me } from '../lib/seerr';
+import { availLabel, tmdbRuntime, SItem, availability, getDetail, me as getMe, ratings, related, titleOf, tmdbImg, yearOf, Me } from '../lib/seerr';
 import { DatesList, RequestSheet, SCard, StatusChip, certOf, findInLibrary, seasonState, CHIP_ICON } from './Requests';
 import { fmtDate } from '../lib/clock';
 import { SameWorldRow, useTmdbExtras } from '../components/FranchiseRows';
 import { tmdbKey } from '../lib/franchise';
+import { errText, lang, num, t } from '../lib/i18n';
 
 let meCache: Promise<Me> | null = null;
 
@@ -38,10 +39,10 @@ export function openTmdb(it: SItem) {
 
 export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: number; active: boolean }) {
   const [rev, setRev] = useState(0);
-  const { data: d, error } = useAsync(() => getDetail(type, id), [type, id, rev]);
+  const { data: d, error } = useAsync(() => getDetail(type, id), [type, id, rev, lang.value]);
   const { data: rt } = useAsync(() => ratings(type, id).catch(() => null), [type, id]);
-  const { data: recs } = useAsync(() => related(type, id, 'recommendations').catch(() => null), [type, id]);
-  const { data: sim } = useAsync(() => related(type, id, 'similar').catch(() => null), [type, id]);
+  const { data: recs } = useAsync(() => related(type, id, 'recommendations').catch(() => null), [type, id, lang.value]);
+  const { data: sim } = useAsync(() => related(type, id, 'similar').catch(() => null), [type, id, lang.value]);
   const { x: world } = useTmdbExtras(type, id);
   const [user, setUser] = useState<Me | null>(null);
   const [jfId, setJfId] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: numbe
     findInLibrary(type, id, d.mediaInfo?.jellyfinMediaId).then(setJfId, (e) => log('jf match failed', String(e)));
   }, [d, a]);
 
-  if (error) return <div class="page-pad err">Couldn't load this title: {error.message}</div>;
+  if (error) return <div class="page-pad err">{t('tmdb.error', { err: errText(error) })}</div>;
   if (!d) return <TmdbSkeleton />;
 
   const title = titleOf(d);
@@ -81,7 +82,7 @@ export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: numbe
   const anyFree = type === 'movie' ? a === 'none' : seasons.some((s) => sstate!(s.seasonNumber) === 'none');
   const canRequest = anyFree && caps.value?.requests !== false;
   const cert = certOf(d);
-  const runtime = d.runtime ? `${Math.floor(d.runtime / 60)}h ${d.runtime % 60}m` : d.episodeRunTime?.[0] ? `${d.episodeRunTime[0]} min episodes` : '';
+  const runtime = tmdbRuntime(d);
   const trailer = d.relatedVideos?.find((v) => v.type === 'Trailer' && v.site === 'YouTube');
   // Opening YouTube would navigate the TV WebView away from the app: browsers only.
   const canTrailer = !!trailer && !isNative && !isAndroidTV;
@@ -126,45 +127,45 @@ export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: numbe
       <div class="vscroll" ref={ref} data-vscroll data-margintop="8rem" data-marginbottom="5rem" data-group={`tmdb-${type}-${id}`}>
         <div class="vtrack page-pad">
           <div class="detail-head tm-head" data-scrolltop>
-            <div class="rq-kicker">{type === 'tv' ? 'Series' : 'Movie'}</div>
+            <div class="rq-kicker">{type === 'tv' ? t('kind.series') : t('kind.movie')}</div>
             <div class="detail-title fade-swap">{title}</div>
             {d.tagline && <div class="tm-tagline">{d.tagline}</div>}
             <div class="hero-meta">
               {status && <span>{status}</span>}
               {cert && <span class="badge">{cert}</span>}
               {runtime && <span>{runtime}</span>}
-              {d.numberOfSeasons ? <span>{d.numberOfSeasons} season{d.numberOfSeasons > 1 ? 's' : ''}</span> : null}
+              {d.numberOfSeasons ? <span>{t('n.seasons', { n: d.numberOfSeasons })}</span> : null}
               {d.voteAverage ? (
-                <span title="TMDB rating">
-                  <Icon name="star" class="star" /> {d.voteAverage.toFixed(1)}
+                <span title={t('tmdb.rating')}>
+                  <Icon name="star" class="star" /> {num(d.voteAverage, 1)}
                 </span>
               ) : null}
-              {rt?.imdb?.criticsScore ? <span title="IMDb rating">IMDb {rt.imdb.criticsScore.toFixed(1)}</span> : null}
-              {rt?.rt?.criticsScore != null ? <span title="Rotten Tomatoes critics">Critics {rt.rt.criticsScore}%</span> : null}
-              {rt?.rt?.audienceScore != null ? <span title="Rotten Tomatoes audience">Audience {rt.rt.audienceScore}%</span> : null}
+              {rt?.imdb?.criticsScore ? <span title={t('tmdb.imdb')}>IMDb {num(rt.imdb.criticsScore, 1)}</span> : null}
+              {rt?.rt?.criticsScore != null ? <span title={t('tmdb.rtCritics')}>{t('detail.critics', { n: rt.rt.criticsScore })}</span> : null}
+              {rt?.rt?.audienceScore != null ? <span title={t('tmdb.rtAudience')}>{t('tmdb.audience', { n: rt.rt.audienceScore })}</span> : null}
               {d.networks?.[0] && <span>{d.networks[0].name}</span>}
             </div>
             {d.genres?.length ? <div class="detail-genres">{d.genres.map((g) => g.name).join(' · ')}</div> : null}
             {d.overview && <div class="detail-overview">{d.overview}</div>}
             <div class="rq-status-line">
               <StatusChip a={a} />
-              {a === 'none' && <span class="rq-chip none">Not requested</span>}
+              {a === 'none' && <span class="rq-chip none">{t('avail.none')}</span>}
             </div>
             <DatesList type={type} id={id} />
             <div class="btn-row" data-group="tm-actions">
               {jfId && (
                 <div class="btn focusable" tabIndex={-1} data-autofocus data-fkey="tm-play" onClick={() => push({ name: 'item', id: jfId })}>
-                  <Icon name="play" fill /> Play in Jellyfin
+                  <Icon name="play" fill /> {t('tmdb.playInJellyfin')}
                 </div>
               )}
               {canRequest && (
                 <div class="btn focusable" tabIndex={-1} data-autofocus={!jfId || undefined} data-fkey="tm-request" onClick={() => openSheet()}>
-                  <Icon name="requests" /> {type === 'tv' && a !== 'none' ? 'Request more' : 'Request'}
+                  <Icon name="requests" /> {type === 'tv' && a !== 'none' ? t('req.requestMore') : t('req.request')}
                 </div>
               )}
               {canTrailer && (
                 <div class="btn focusable" tabIndex={-1} data-fkey="tm-trailer" onClick={() => window.open(trailer!.url || `https://www.youtube.com/watch?v=${trailer!.key}`, '_blank', 'noopener')}>
-                  <Icon name="trailer" /> Trailer
+                  <Icon name="trailer" /> {t('tmdb.trailer')}
                 </div>
               )}
             </div>
@@ -172,7 +173,7 @@ export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: numbe
 
           {type === 'tv' && seasons.length > 0 && (
             <section class="row row-poster tm-seasons" data-group={`tm-seasons-${id}`} data-scrollunit>
-              <h2 class="row-title">Seasons</h2>
+              <h2 class="row-title">{t('tmdb.seasons')}</h2>
               <div class="row-viewport" data-hscroll>
                 <div class="row-track">
                   {seasons.map((s) => {
@@ -193,11 +194,11 @@ export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: numbe
                         <div class="card-text tm-season-text">
                           <div class="card-title">{s.name}</div>
                           <div class="card-sub">
-                            {[s.episodeCount ? `${s.episodeCount} ep` : '', s.airDate ? fmtDate(s.airDate, 'auto') : 'TBA'].filter(Boolean).join(' · ')}
+                            {[s.episodeCount ? t('n.epShort', { n: s.episodeCount }) : '', s.airDate ? fmtDate(s.airDate, 'auto') : t('tmdb.tba')].filter(Boolean).join(' · ')}
                           </div>
                           <div class={'tm-season-st ' + st}>
                             {!free && <Icon name={st === 'available' ? 'watched' : CHIP_ICON[st]} />}
-                            {free ? (canRequest ? 'Request' : '') : AVAIL_LABEL[st]}
+                            {free ? (canRequest ? t('req.request') : '') : availLabel(st)}
                           </div>
                         </div>
                       </div>
@@ -210,7 +211,7 @@ export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: numbe
 
           {cast.length > 0 && (
             <section class="row" data-group={`tm-cast-${id}`} data-scrollunit>
-              <h2 class="row-title">Cast</h2>
+              <h2 class="row-title">{t('detail.cast')}</h2>
               <div class="row-viewport" data-hscroll>
                 <div class="row-track people">
                   {cast.map((p) => (
@@ -233,8 +234,8 @@ export function TmdbPage({ type, id, active }: { type: 'movie' | 'tv'; id: numbe
             </section>
           )}
           <SameWorldRow x={world} gid={`tm-${type}-${id}`} />
-          {relRow('Recommended', 'recs', recs?.results)}
-          {relRow('Similar', 'sim', sim?.results)}
+          {relRow(t('tmdb.recommended'), 'recs', recs?.results)}
+          {relRow(t('tmdb.similar'), 'sim', sim?.results)}
         </div>
       </div>
       {sheet &&

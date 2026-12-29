@@ -3,6 +3,7 @@
 // The existing seek bar, Audio & Subtitles, Episodes etc. stay in the Player's own bottom bar.
 import { useRef, useState } from 'preact/hooks';
 import { isIOS } from '../lib/mode';
+import { t as tr } from '../lib/i18n';
 
 const DOUBLE_MS = 280;
 
@@ -89,17 +90,16 @@ export function MobilePlayerLayer(p: { ui: boolean; paused: boolean; onToggleUi:
       <div class="m-gest" onClick={(e) => (e.stopPropagation(), onTap(e))} />
       {ripple && (
         <div key={ripple.k} class={'m-ripple ' + ripple.side}>
-          {ripple.side === 'l' ? '−' : '+'}
-          {ripple.n} s
+          {tr(ripple.side === 'l' ? 'pl.minusSec' : 'pl.plusSec', { n: ripple.n })}
         </div>
       )}
       <div class={'m-ptop' + (p.ui ? ' on' : '')}>
-        <button aria-label="Close player" onClick={(e) => (e.stopPropagation(), p.onClose())}>
+        <button aria-label={tr('pl.closePlayer')} onClick={(e) => (e.stopPropagation(), p.onClose())}>
           <Svg d={CLOSE} size={22} />
         </button>
         <button
           class="m-fs"
-          aria-label={fs ? 'Exit full screen' : 'Full screen'}
+          aria-label={fs ? tr('pl.fsExit') : tr('pl.fs')}
           onClick={async (e) => {
             e.stopPropagation();
             p.onActivity();
@@ -111,14 +111,14 @@ export function MobilePlayerLayer(p: { ui: boolean; paused: boolean; onToggleUi:
         </button>
       </div>
       <div class={'m-center' + (p.ui ? ' on' : '')} onClick={(e) => e.stopPropagation()}>
-        <button class="m-skip" aria-label="Back 10 seconds" onClick={() => (p.onActivity(), p.onSeekBy(-10000))}>
+        <button class="m-skip" aria-label={tr('pl.back10')} onClick={() => (p.onActivity(), p.onSeekBy(-10000))}>
           <Svg d={BACK10} size={30} />
           <b>10</b>
         </button>
-        <button class="m-pp" aria-label={p.paused ? 'Play' : 'Pause'} onClick={() => (p.onActivity(), p.onTogglePause())}>
+        <button class="m-pp" aria-label={p.paused ? tr('pl.play') : tr('pl.pause')} onClick={() => (p.onActivity(), p.onTogglePause())}>
           <Svg d={p.paused ? PLAY : PAUSE} size={38} fill />
         </button>
-        <button class="m-skip" aria-label="Forward 10 seconds" onClick={() => (p.onActivity(), p.onSeekBy(10000))}>
+        <button class="m-skip" aria-label={tr('pl.fwd10')} onClick={() => (p.onActivity(), p.onSeekBy(10000))}>
           <Svg d={FWD10} size={30} />
           <b>10</b>
         </button>

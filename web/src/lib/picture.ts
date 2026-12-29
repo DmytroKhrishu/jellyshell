@@ -5,6 +5,8 @@ import { signal } from '@preact/signals';
 import { auth } from './jellyfin';
 import { log } from './log';
 import { noPageServer } from './uisource';
+import { tk } from './i18n';
+import type { PlainKey } from './i18n';
 
 export interface Picture {
   brightness: number;
@@ -15,23 +17,28 @@ export interface Picture {
 export const picture = signal<Picture | null>(null);
 
 /** Measured mean luma on a 4K DV/HDR10 film: 40 / 56 / 77 / 102 for b = 0 / 16 / 32 / 48 (SDR content sits ~80-110). */
-export const BRIGHTNESS: [number, string][] = [
-  [8, 'Dim'],
-  [16, 'Standard'],
-  [28, 'Bright'],
-  [40, 'Brighter'],
-  [52, 'Brightest'],
+export const BRIGHTNESS: [number, PlainKey][] = [
+  [8, 'pic.b8'],
+  [16, 'pic.b16'],
+  [28, 'pic.b28'],
+  [40, 'pic.b40'],
+  [52, 'pic.b52'],
 ];
-export const CONTRAST: [number, string][] = [
-  [1, 'Standard'],
-  [1.15, 'Punchy'],
-  [1.3, 'Vivid'],
+export const CONTRAST: [number, PlainKey][] = [
+  [1, 'pic.c1'],
+  [1.15, 'pic.c1.15'],
+  [1.3, 'pic.c1.3'],
 ];
 
-const near = (list: [number, string][], v: number) => list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a));
-export const brightnessLabel = (v: number) => near(BRIGHTNESS, v)[1];
-export const contrastLabel = (v: number) => near(CONTRAST, v)[1];
-export const nextStep = (list: [number, string][], v: number) => list[(list.indexOf(near(list, v)) + 1) % list.length][0];
+const near = (list: [number, PlainKey][], v: number) => list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a));
+/** The step a saved value belongs to. */
+export const nearStep = (list: [number, PlainKey][], v: number) => near(list, v)[0];
+export const brightnessLabel = (v: number) => tk(near(BRIGHTNESS, v)[1]);
+export const contrastLabel = (v: number) => tk(near(CONTRAST, v)[1]);
+export const nextStep = (list: [number, PlainKey][], v: number) => list[(list.indexOf(near(list, v)) + 1) % list.length][0];
+
+/** [value, label] pairs in the interface language (the phone remote shows these). */
+export const stepLabels = (list: [number, PlainKey][]): [number, string][] => list.map(([v, k]) => [v, tk(k)]);
 
 async function call(body?: Partial<Picture>): Promise<Picture> {
   const a = auth.value;

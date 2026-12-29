@@ -9,6 +9,7 @@ import { Segment } from '../lib/playback';
 import { autoSkips, markIntroSeen, segEnd, segKey, segStart } from '../lib/introskip';
 import { log } from '../lib/log';
 import { Icon } from './icons';
+import { t as tr } from '../lib/i18n';
 import '../styles/autoskip.css';
 
 const ENTER_MS = 4000; // entered "naturally" = first seen within this of the segment start
@@ -74,12 +75,12 @@ export function useAutoSkip(o: AutoSkipOpts) {
     setUndo(null);
   };
 
-  const what = undo?.seg.Type === 'Recap' ? 'recap' : 'intro';
+  const recap = undo?.seg.Type === 'Recap';
   const el = undo ? (
     <div class={'as-undo' + (undo.out ? ' out' : '')}>
-      <span class="as-lbl">Skipped {what}</span>
+      <span class="as-lbl">{recap ? tr('pl.skippedRecap') : tr('pl.skippedIntro')}</span>
       <div class="btn focusable" tabIndex={-1} data-fkey="as-undo" onClick={undoSkip}>
-        <Icon name="undo" /> Watch {what}
+        <Icon name="undo" /> {recap ? tr('pl.watchRecap') : tr('pl.watchIntro')}
       </div>
     </div>
   ) : null;

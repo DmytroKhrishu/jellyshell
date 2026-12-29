@@ -1,23 +1,27 @@
 // Navigation stack. Tabs are roots; detail pages and the player push on top of the current tab.
 import { signal, computed, effect } from '@preact/signals';
 import { log } from './log';
+import { tk } from './i18n';
+import type { PlainKey } from './i18n';
 
 export interface TabDef {
   id: string;
-  label: string;
+  /** Message key; tabLabel() gives the text. */
+  label: PlainKey;
   /** Phones: lives under the bottom bar's "More" tab instead of its own slot. */
   more?: boolean;
 }
 // Data-driven so future tabs (Requests via Seerr/Sonarr/Radarr) are one entry + one page component.
 export const TABS: TabDef[] = [
-  { id: 'home', label: 'Home' },
-  { id: 'movies', label: 'Movies' },
-  { id: 'shows', label: 'Shows' },
-  { id: 'search', label: 'Search' },
-  { id: 'requests', label: 'Requests', more: true },
-  { id: 'downloads', label: 'Downloads', more: true },
-  { id: 'settings', label: 'Settings', more: true },
+  { id: 'home', label: 'tab.home' },
+  { id: 'movies', label: 'tab.movies' },
+  { id: 'shows', label: 'tab.shows' },
+  { id: 'search', label: 'tab.search' },
+  { id: 'requests', label: 'tab.requests', more: true },
+  { id: 'downloads', label: 'tab.downloads', more: true },
+  { id: 'settings', label: 'tab.settings', more: true },
 ];
+export const tabLabel = (d: TabDef) => tk(d.label);
 
 export type Route =
   | { name: 'tab'; tab: string }

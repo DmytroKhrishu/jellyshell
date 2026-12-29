@@ -1,6 +1,7 @@
 // Brightness / Contrast picker for HDR -> SDR tone mapping (Settings and the player's Picture button).
 import { openPicker, dialog } from './Dialog';
-import { picture, setPicture, BRIGHTNESS, CONTRAST, brightnessLabel, contrastLabel } from '../lib/picture';
+import { picture, setPicture, BRIGHTNESS, CONTRAST, nearStep } from '../lib/picture';
+import { t, tk } from '../lib/i18n';
 
 /** Apply a new value (dialog pick or the phone remote): onChanged runs after the server accepted it (the player restarts
  *  its stream there). An open picture dialog is rebuilt so its tick follows the value. */
@@ -21,16 +22,16 @@ export function openPictureDialog(onChanged?: () => void) {
   openPicker(
     [
       {
-        title: 'Brightness',
+        title: t('pic.brightness'),
         icon: 'brightness',
-        note: 'HDR films converted to SDR on the server. Applies to all devices.',
-        options: BRIGHTNESS.map(([v, l]) => ({ label: l, value: String(v), selected: l === brightnessLabel(p.brightness) })),
+        note: t('pic.note'),
+        options: BRIGHTNESS.map(([v, l]) => ({ label: tk(l), value: String(v), selected: v === nearStep(BRIGHTNESS, p.brightness) })),
         onPick: (v) => pick({ brightness: +v }),
       },
       {
-        title: 'Contrast',
+        title: t('pic.contrast'),
         icon: 'contrast',
-        options: CONTRAST.map(([v, l]) => ({ label: l, value: String(v), selected: l === contrastLabel(p.contrast) })),
+        options: CONTRAST.map(([v, l]) => ({ label: tk(l), value: String(v), selected: v === nearStep(CONTRAST, p.contrast) })),
         onPick: (v) => pick({ contrast: +v }),
       },
     ],

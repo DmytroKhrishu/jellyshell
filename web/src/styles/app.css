@@ -253,6 +253,9 @@ h1, h2, h3 { margin: 0; }
 }
 .set-row .val { color: var(--fg-muted); font-weight: 600; }
 .set-row .hint { display: block; font-size: 1rem; color: var(--fg-muted); margin-top: 0.25rem; font-weight: 400; }
+/* Ukrainian texts are longer: keep the value on one line and clear of the hint */
+html:lang(uk) .set-row { gap: 2rem; }
+html:lang(uk) .set-row .val { flex: none; }
 .set-row:focus { background: var(--focus-fill); color: var(--focus-fill-fg); transform: scale(1.02); }
 .set-row:focus .val, .set-row:focus .hint { color: #444; }
 

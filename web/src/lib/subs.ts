@@ -1,6 +1,7 @@
 // Subtitle tools client (Bazarr through the page server, web-poc/subs_proxy.py). Only the Jellyfin token leaves the browser.
 import { auth } from './jellyfin';
 import { noPageServer } from './uisource';
+import { lang, lowFirst, num, t, tk } from './i18n';
 
 export class SubsError extends Error {
   constructor(public status: number, msg: string) {
@@ -160,10 +161,12 @@ export function setSubOffset(itemId: string, ms: number) {
   else delete o[itemId];
   localStorage.setItem(OFFSET_KEY, JSON.stringify(o));
 }
+/** Absolute seconds, one decimal, no trailing zero: "1.5" / "2". */
+export const fmtSec = (s: number) => num(Math.abs(s), 1).replace(/[.,]0$/, '');
 export function fmtOffset(ms: number) {
-  if (!ms) return 'In sync (0 s)';
-  const s = (Math.abs(ms) / 1000).toFixed(1).replace(/\.0$/, '');
-  return ms < 0 ? `${s} s earlier` : `${s} s later`;
+  if (!ms) return t('sync.inSync');
+  const s = fmtSec(ms / 1000);
+  return ms < 0 ? t('sync.sEarlier', { s }) : t('sync.sLater', { s });
 }
 
 export const fmtMin = (s?: number | null) => {
@@ -172,7 +175,10 @@ export const fmtMin = (s?: number | null) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-const LANG2: Record<string, string> = { en: 'English', uk: 'Ukrainian', ru: 'Russian', cs: 'Czech', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pl: 'Polish', ja: 'Japanese', ko: 'Korean', hu: 'Hungarian' };
-export const lang2Name = (c: string) => LANG2[c] ?? c.toUpperCase();
+const LANG2 = { en: 'lang.eng', uk: 'lang.ukr', ru: 'lang.rus', cs: 'lang.ces', de: 'lang.deu', fr: 'lang.fra', es: 'lang.spa', it: 'lang.ita', pl: 'lang.pol', ja: 'lang.jpn', ko: 'lang.kor', hu: 'lang.hun' } as const;
+/** `name`: what the server calls a language this list doesn't have. */
+export const lang2Name = (c: string, name?: string) => (Object.hasOwn(LANG2, c) ? tk(LANG2[c as keyof typeof LANG2]) : name || c.toUpperCase());
+/** The same inside a sentence: Ukrainian writes language names in lower case there. */
+export const lang2InText = (c: string, name?: string) => (lang.value === 'uk' ? lowFirst(lang2Name(c, name)) : lang2Name(c, name));
 /** iso639-2 (settings) -> 2-letter (Bazarr) */
 export const LANG3TO2: Record<string, string> = { eng: 'en', ukr: 'uk', rus: 'ru', ces: 'cs', cze: 'cs', deu: 'de', ger: 'de', fra: 'fr', fre: 'fr', spa: 'es', ita: 'it', pol: 'pl', jpn: 'ja', kor: 'ko' };

@@ -13,10 +13,11 @@ import { pushHandler } from '../lib/input';
 import { Credit, loadPerson, Person as P } from '../lib/person';
 import { push } from '../lib/router';
 import { useAsync } from '../lib/useAsync';
+import { errText, lang, t, tOpt } from '../lib/i18n';
 import '../styles/person.css';
 
 export function Person({ jfId, tmdbId, active }: { jfId?: string; tmdbId?: number; active: boolean }) {
-  const { data, error } = useAsync(() => loadPerson(jfId, tmdbId), [jfId, tmdbId]);
+  const { data, error } = useAsync(() => loadPerson(jfId, tmdbId), [jfId, tmdbId, lang.value]);
   const ref = useRef<HTMLDivElement>(null);
   const gid = 'person-' + (jfId ?? tmdbId);
 
@@ -33,7 +34,7 @@ export function Person({ jfId, tmdbId, active }: { jfId?: string; tmdbId?: numbe
     return () => cancelAnimationFrame(id);
   }, [active, data]);
 
-  if (error) return <div class="page-pad err">Couldn't load this person: {error.message}</div>;
+  if (error) return <div class="page-pad err">{t('person.error', { err: errText(error) })}</div>;
   if (!data) return <PersonSkeleton />;
 
   const open = (c: Credit) => {
@@ -46,18 +47,18 @@ export function Person({ jfId, tmdbId, active }: { jfId?: string; tmdbId?: numbe
       <div class="vtrack page-pad pp-page">
         <Hero p={person} active={active} />
         {data.seerrError && !movies.length && !shows.length && (
-          <div class="pp-note muted">Full filmography unavailable ({data.seerrError}).</div>
+          <div class="pp-note muted">{t('person.noFilmography', { err: errText(data.seerrError) })}</div>
         )}
         {library.length > 0 && (
-          <Row title="In your library" id={gid + '-lib'}>
+          <Row title={t('person.inLibrary')} id={gid + '-lib'}>
             {library.map((it) => (
               <Card key={it.Id} item={it} kind="poster" fkey={'pp-lib-' + it.Id} onSelect={(x) => openItem(x)} />
             ))}
           </Row>
         )}
-        {movies.length > 0 && <CreditRow title="Movies" id={gid + '-movies'} credits={movies} onSelect={open} />}
-        {shows.length > 0 && <CreditRow title="Shows" id={gid + '-shows'} credits={shows} onSelect={open} />}
-        {!library.length && !movies.length && !shows.length && <div class="pp-note muted">No titles found for {person.name}.</div>}
+        {movies.length > 0 && <CreditRow title={t('tab.movies')} id={gid + '-movies'} credits={movies} onSelect={open} />}
+        {shows.length > 0 && <CreditRow title={t('tab.shows')} id={gid + '-shows'} credits={shows} onSelect={open} />}
+        {!library.length && !movies.length && !shows.length && <div class="pp-note muted">{t('person.noTitles', { name: person.name })}</div>}
       </div>
     </div>
   );
@@ -77,8 +78,6 @@ function CreditRow({ title, id, credits, onSelect }: { title: string; id: string
     </section>
   );
 }
-
-const DEPT: Record<string, string> = { Acting: 'Actor', Directing: 'Director', Writing: 'Writer', Production: 'Producer', Sound: 'Composer', Camera: 'Cinematographer', Editing: 'Editor' };
 
 function Hero({ p, active }: { p: P; active: boolean }) {
   const [more, setMore] = useState(false);
@@ -128,19 +127,17 @@ function Hero({ p, active }: { p: P; active: boolean }) {
         <Img src={p.photo} alt={initials(p.name)} />
       </div>
       <div class="pp-info">
-        {p.knownFor && <div class="hero-kicker">{DEPT[p.knownFor] ?? p.knownFor}</div>}
+        {p.knownFor && <div class="hero-kicker">{tOpt('dept.' + p.knownFor) ?? p.knownFor}</div>}
         <div class="detail-title pp-name fade-swap">{p.name}</div>
         <div class="pp-facts">
           {born && (
             <span>
-              <Icon name="born" /> Born {born}
-              {age !== null && !died ? ` (age ${age})` : ''}
+              <Icon name="born" /> {age !== null && !died ? t('person.bornAge', { date: born, age }) : t('person.born', { date: born })}
             </span>
           )}
           {died && (
             <span>
-              Died {died}
-              {age !== null ? ` (aged ${age})` : ''}
+              {age !== null ? t('person.diedAge', { date: died, age }) : t('person.died', { date: died })}
             </span>
           )}
           {p.place && (
@@ -169,7 +166,7 @@ function Hero({ p, active }: { p: P; active: boolean }) {
             {(clamped || more) && (
               <div class="pp-more" aria-hidden="true">
                 <Icon name={more ? 'chevUp' : 'chevDown'} />
-                {more ? 'Less' : 'More'}
+                {more ? t('person.less') : t('person.more')}
               </div>
             )}
           </div>

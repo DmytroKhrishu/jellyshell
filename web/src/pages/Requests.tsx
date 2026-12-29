@@ -10,8 +10,8 @@ import { setBackdrop } from '../components/Backdrop';
 import { showToast } from '../components/Dialog';
 import { TextField } from './Login';
 import {
-  SItem, SDetail, MyRequest, Me, AVAIL_LABEL, Avail, MS, availability, createRequest, discover, getDetail, me as getMe,
-  myRequests, requestStatusLabel, searchTmdb, titleOf, tmdbImg, yearOf, ProxyError, requestOptions, ServerOpts, MinAvail, MIN_AVAIL_LABEL, RequestBody,
+  SItem, SDetail, MyRequest, Me, availLabel, Avail, MS, availability, createRequest, discover, getDetail, me as getMe,
+  myRequests, requestStatusLabel, searchTmdb, titleOf, tmdbImg, yearOf, ProxyError, requestOptions, ServerOpts, MinAvail, MIN_AVAILS, minAvailLabel, RequestBody, tmdbRuntime,
 } from '../lib/seerr';
 import { api, auth } from '../lib/jellyfin';
 import { push } from '../lib/router';
@@ -21,6 +21,8 @@ import { useInitialFocus } from '../lib/useInitialFocus';
 import { log } from '../lib/log';
 import { caps } from '../lib/caps';
 import { cardDates, dateRows, peekDates, wantDates, whenVisible } from '../lib/releases';
+import { peekTitle, wantTitle } from '../lib/localtitle';
+import { errMsg, errText, lang, num, t } from '../lib/i18n';
 
 interface Rows {
   trending: SItem[];
@@ -34,6 +36,8 @@ const media = (xs: SItem[]) => xs.filter((x) => x.mediaType === 'movie' || x.med
 export function Requests({ active }: { active: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState<Rows | null>(null);
+  const rowsLang = useRef(''); // language the discover rows were asked for in
+  const ui = lang.value;
   const [err, setErr] = useState<string | null>(null);
   const [mine, setMine] = useState<MyRequest[] | null>(null);
   const [user, setUser] = useState<Me | null>(null);
@@ -47,20 +51,24 @@ export function Requests({ active }: { active: boolean }) {
 
   useInitialFocus(ref, active && !sheet, !!rows || !!err);
 
-  // Discover rows (once) + my requests (every time the tab is shown / after a request).
+  // Discover rows (once per interface language; the old rows stay up meanwhile) + my requests (every time the tab is shown / after a request).
   useEffect(() => {
-    if (!active || rows) return;
+    if (!active || (rows && rowsLang.current === ui)) return;
+    let live = true;
     const v = <T,>(p: PromiseSettledResult<{ results: T[] }>) => (p.status === 'fulfilled' ? p.value.results : []);
-    Promise.allSettled([discover.trending(), discover.movies(), discover.tv(), discover.upcoming()]).then(([t, m, tv, u]) => {
-      if ([t, m, tv, u].every((p) => p.status === 'rejected')) {
-        const r = (t as PromiseRejectedResult).reason;
+    Promise.allSettled([discover.trending(), discover.movies(), discover.tv(), discover.upcoming()]).then(([tr, m, tv, u]) => {
+      if (!live) return;
+      if ([tr, m, tv, u].every((p) => p.status === 'rejected')) {
+        const r = (tr as PromiseRejectedResult).reason;
         setErr(r instanceof ProxyError ? r.message : String(r));
         log('seerr discover failed', String(r));
         return;
       }
-      setRows({ trending: media(v(t)), movies: media(v(m)), tv: media(v(tv)), upcoming: media(v(u)) });
+      rowsLang.current = ui;
+      setRows({ trending: media(v(tr)), movies: media(v(m)), tv: media(v(tv)), upcoming: media(v(u)) });
     });
-  }, [active]);
+    return () => void (live = false);
+  }, [active, ui]);
   useEffect(() => {
     if (!active) return;
     myRequests()
@@ -88,17 +96,17 @@ export function Requests({ active }: { active: boolean }) {
     }
     setBusy(true);
     const ac = new AbortController();
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       searchTmdb(term, ac.signal)
         .then((r) => setRes(media(r.results)))
         .catch((e) => e.name !== 'AbortError' && setRes([]))
         .finally(() => setBusy(false));
     }, 350);
     return () => {
-      window.clearTimeout(t);
+      window.clearTimeout(timer);
       ac.abort();
     };
-  }, [q]);
+  }, [q, ui]);
 
   // Y = jump to the search field (like the Search tab).
   useEffect(() => {
@@ -171,27 +179,27 @@ export function Requests({ active }: { active: boolean }) {
         <div class="vtrack page-pad">
           <div class="rq-head" data-scrolltop>
             <div class="rq-search">
-              <TextField label="Request" icon="search" value={q} onInput={setQ} placeholder="Find a movie or show to request…" />
+              <TextField label={t('req.request')} icon="search" value={q} onInput={setQ} placeholder={t('req.searchPlaceholder')} />
             </div>
             <div class="muted rq-hint">
               {busy
-                ? 'Searching TMDB…'
+                ? t('req.searching')
                 : res && !res.length
-                  ? 'No results'
+                  ? t('search.none')
                   : caps.value?.requests === false
-                    ? "Requests aren't enabled for your account. Ask the server owner to link your Jellyfin user in Seerr."
+                    ? t('req.notEnabled')
                     : user && !user.attributed
-                    ? `Requests will be filed by the server admin (no Seerr account for ${user.jellyfinName})`
+                    ? t('req.byAdmin', { name: user.jellyfinName })
                     : user
-                      ? `Requesting as ${user.displayName}` + (document.documentElement.classList.contains('mode-mobile') ? '' : ' · Y jumps to search')
-                      : 'Y jumps to search'}
+                      ? t('req.as', { name: user.displayName }) + (document.documentElement.classList.contains('mode-mobile') ? '' : ' · ' + t('req.yHint'))
+                      : t('req.yHint')}
             </div>
           </div>
-          {err && <div class="rq-error">Seerr is unreachable: {err}</div>}
-          {res && res.length > 0 && row('Search results', 'rq-search', res)}
+          {err && <div class="rq-error">{t('req.seerrDown', { err: errText(err) })}</div>}
+          {res && res.length > 0 && row(t('req.rowSearch'), 'rq-search', res)}
           {mine && mine.length > 0 && (
             <section class="row row-poster rq-row" data-group="rq-mine" data-scrollunit>
-              <h2 class="row-title">My Requests</h2>
+              <h2 class="row-title">{t('req.rowMine')}</h2>
               <div class="row-viewport" data-hscroll>
                 <div class="row-track">
                   {mine.map((r) => (
@@ -226,10 +234,10 @@ export function Requests({ active }: { active: boolean }) {
           )}
           {rows && (
             <>
-              {row('Trending', 'rq-trending', rows.trending)}
-              {row('Popular Movies', 'rq-movies', rows.movies)}
-              {row('Popular Shows', 'rq-tv', rows.tv)}
-              {row('Upcoming Movies', 'rq-upcoming', rows.upcoming)}
+              {row(t('req.rowTrending'), 'rq-trending', rows.trending)}
+              {row(t('req.rowMovies'), 'rq-movies', rows.movies)}
+              {row(t('req.rowShows'), 'rq-tv', rows.tv)}
+              {row(t('req.rowUpcoming'), 'rq-upcoming', rows.upcoming)}
             </>
           )}
         </div>
@@ -254,7 +262,7 @@ export const CHIP_ICON: Record<Avail | 'failed', IconName> = {
 
 export function StatusChip({ a, small }: { a: Avail | 'failed'; small?: boolean }) {
   if (a === 'none') return null;
-  const label = a === 'failed' ? 'Failed' : AVAIL_LABEL[a];
+  const label = availLabel(a);
   return (
     <span class={`rq-chip ${a}${small ? ' small' : ''}`} title={label}>
       <Icon name={CHIP_ICON[a]} stroke={small ? 3 : 2.4} />
@@ -264,9 +272,17 @@ export function StatusChip({ a, small }: { a: Avail | 'failed'; small?: boolean 
 }
 
 export function SCard({ it, fkey, onSelect, onFocus }: { it: SItem; fkey: string; onSelect: () => void; onFocus: () => void }) {
-  const title = titleOf(it);
+  const ui = lang.value;
+  const title = (it.enTitle && peekTitle(it.mediaType, it.id)) || titleOf(it);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => whenVisible(ref.current, () => wantDates(it.mediaType, it.id)), [it.mediaType, it.id]);
+  useEffect(
+    () =>
+      whenVisible(ref.current, () => {
+        wantDates(it.mediaType, it.id);
+        if (it.enTitle) wantTitle(it.mediaType, it.id);
+      }),
+    [it.mediaType, it.id, it.enTitle, ui],
+  );
   const dt = cardDates(peekDates(it.mediaType, it.id), yearOf(it));
   return (
     <div class="card poster focusable" tabIndex={-1} data-fkey={fkey} onClick={onSelect} onFocus={onFocus} ref={ref}>
@@ -282,7 +298,7 @@ export function SCard({ it, fkey, onSelect, onFocus }: { it: SItem; fkey: string
       </div>
       <div class="card-text">
         <div class="card-title">{title}</div>
-        <div class="card-sub">{[dt.text, it.mediaType === 'tv' ? 'Show' : 'Movie'].filter(Boolean).join(' · ')}</div>
+        <div class="card-sub">{[dt.text, it.mediaType === 'tv' ? t('kind.show') : t('kind.movie')].filter(Boolean).join(' · ')}</div>
       </div>
     </div>
   );
@@ -290,16 +306,20 @@ export function SCard({ it, fkey, onSelect, onFocus }: { it: SItem; fkey: string
 
 function MineCard({ r, onSelect, onFocus }: { r: MyRequest; onSelect: () => void; onFocus: () => void }) {
   const st = requestStatusLabel(r);
+  const ui = lang.value;
+  const title = peekTitle(r.mediaType, r.tmdbId) ?? r.title;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => whenVisible(ref.current, () => wantTitle(r.mediaType, r.tmdbId)), [r.mediaType, r.tmdbId, ui]);
   return (
-    <div class="card poster focusable rq-mine" tabIndex={-1} data-fkey={'rq-mine-' + r.id} onClick={onSelect} onFocus={onFocus}>
+    <div ref={ref} class="card poster focusable rq-mine" tabIndex={-1} data-fkey={'rq-mine-' + r.id} onClick={onSelect} onFocus={onFocus}>
       <div class="card-art">
-        <Img src={tmdbImg(r.posterPath)} alt={r.title} />
+        <Img src={tmdbImg(r.posterPath)} alt={title} />
         <div class={'rq-banner ' + st.tone}>{st.label}</div>
       </div>
       <div class="card-text">
-        <div class="card-title">{r.title}</div>
+        <div class="card-title">{title}</div>
         <div class="card-sub">
-          {r.mediaType === 'tv' && r.seasons.length ? `Season${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}` : r.year}
+          {r.mediaType === 'tv' && r.seasons.length ? t(r.seasons.length > 1 ? 'req.seasons' : 'req.season', { list: r.seasons.join(', ') }) : r.year}
         </div>
       </div>
     </div>
@@ -391,7 +411,7 @@ export function RequestSheet(p: {
   const landed = useRef(false);
 
   useEffect(() => {
-    getDetail(p.type, p.id).then(setD, (e) => setErr(String(e?.message ?? e)));
+    getDetail(p.type, p.id).then(setD, (e) => setErr(errMsg(e)));
   }, [p.type, p.id]);
 
   const base: SItem | null = d ?? p.seed ?? null;
@@ -491,7 +511,7 @@ export function RequestSheet(p: {
       const seasons = p.type === 'tv' ? (allSelected && requestable.length === realSeasons.length ? 'all' : [...(sel ?? [])].sort((x, y) => x - y)) : undefined;
       const r = await createRequest({ mediaType: p.type, mediaId: p.id, seasons, ...advancedBody(server, pick, p.type) });
       changed.current = true;
-      const msg = r.attributed ? `Requested as ${r.attributedTo}` : 'Requested (filed by the server admin)';
+      const msg = r.attributed ? t('req.doneAs', { name: r.attributedTo }) : t('req.doneByAdmin');
       setDone(msg);
       showToast(msg);
       log('seerr request created', { id: r.request.id, type: p.type, tmdb: p.id, adv: advancedBody(server, pick, p.type) });
@@ -499,7 +519,7 @@ export function RequestSheet(p: {
     } catch (e: any) {
       log('seerr request failed', String(e?.message ?? e));
       setDone(null);
-      setErr(`Request failed: ${e?.message ?? e}`);
+      setErr(t('req.failed', { err: errText(e) }));
     } finally {
       setSending(false);
     }
@@ -513,11 +533,14 @@ export function RequestSheet(p: {
 
   const title = base ? titleOf(base) : '';
   const year = base ? yearOf(base) : '';
-  const runtime = d?.runtime ? `${Math.floor(d.runtime / 60)}h ${d.runtime % 60}m` : d?.episodeRunTime?.[0] ? `${d.episodeRunTime[0]} min episodes` : '';
+  const runtime = tmdbRuntime(d);
   const cert = d ? certOf(d) : '';
   const nSel = sel?.size ?? 0;
   const reqLabel =
-    p.type === 'movie' ? 'Request' : allSelected ? (a === 'none' ? 'Request all seasons' : 'Request remaining seasons') : `Request ${nSel} season${nSel === 1 ? '' : 's'}`;
+    p.type === 'movie' ? t('req.request') : allSelected ? (a === 'none' ? t('req.allSeasons') : t('req.remaining')) : t('req.nSeasons', { n: nSel });
+  const selList = [...(sel ?? [])].sort((x, y) => x - y).join(', ');
+  const ask =
+    p.type === 'movie' ? t('req.confirmMovie', { title }) : allSelected && a === 'none' ? t('req.confirmAll', { title }) : t(nSel === 1 ? 'req.confirmSeason' : 'req.confirmSeasons', { list: selList, title });
 
   return (
     <div class={'rq-sheet-wrap' + (p.visible ? '' : ' hidden')} data-backdrop>
@@ -526,22 +549,22 @@ export function RequestSheet(p: {
           <Img src={tmdbImg(base?.posterPath, 'w500')} alt={title} eager />
         </div>
         <div class="rq-body">
-          <div class="rq-kicker">{p.type === 'tv' ? 'Series' : 'Movie'}</div>
+          <div class="rq-kicker">{p.type === 'tv' ? t('kind.series') : t('kind.movie')}</div>
           <div class="rq-title">{title || '…'}</div>
           <div class="hero-meta">
             {year && <span>{year}</span>}
             {cert && <span class="badge">{cert}</span>}
             {runtime && <span>{runtime}</span>}
-            {d?.numberOfSeasons ? <span>{d.numberOfSeasons} season{d.numberOfSeasons > 1 ? 's' : ''}</span> : null}
+            {d?.numberOfSeasons ? <span>{t('n.seasons', { n: d.numberOfSeasons })}</span> : null}
             {base?.voteAverage ? (
               <span>
-                <Icon name="star" class="star" /> {base.voteAverage.toFixed(1)}
+                <Icon name="star" class="star" /> {num(base.voteAverage, 1)}
               </span>
             ) : null}
           </div>
           <div class="rq-status-line">
             <StatusChip a={done ? 'processing' : a} />
-            {a === 'none' && !done && <span class="rq-chip none">Not requested</span>}
+            {a === 'none' && !done && <span class="rq-chip none">{t('avail.none')}</span>}
             {done && <span class="muted">{done}</span>}
           </div>
           <DatesList type={p.type} id={p.id} />
@@ -553,7 +576,8 @@ export function RequestSheet(p: {
             <div class="rq-seasons" data-group="rq-seasons">
               {requestable.length > 1 && (
                 <div class={'pill focusable' + (allSelected ? ' selected' : '')} tabIndex={-1} data-fkey="rq-s-all" onClick={toggleAll}>
-                  {allSelected && <Icon name="check" />}All seasons
+                  {allSelected && <Icon name="check" />}
+                  {t('req.pillAll')}
                 </div>
               )}
               {realSeasons.map((s) => {
@@ -566,11 +590,11 @@ export function RequestSheet(p: {
                     tabIndex={-1}
                     data-fkey={'rq-s-' + s.seasonNumber}
                     onClick={() => free && toggleSeason(s.seasonNumber)}
-                    title={AVAIL_LABEL[st]}
+                    title={availLabel(st)}
                   >
                     {free ? sel?.has(s.seasonNumber) && <Icon name="check" /> : <Icon name={st === 'available' ? 'watched' : CHIP_ICON[st]} />}
-                    S{s.seasonNumber}
-                    <small>{free ? `${s.episodeCount} ep` : AVAIL_LABEL[st]}</small>
+                    {t('season.pill', { n: s.seasonNumber })}
+                    <small>{free ? t('n.epShort', { n: s.episodeCount }) : availLabel(st)}</small>
                   </div>
                 );
               })}
@@ -590,7 +614,7 @@ export function RequestSheet(p: {
                   requestAnimationFrame(() => requestAnimationFrame(() => push({ name: 'item', id: jfId })));
                 }}
               >
-                <Icon name="play" fill /> Play in Jellyfin
+                <Icon name="play" fill /> {t('tmdb.playInJellyfin')}
               </div>
             )}
             {canRequest && (
@@ -601,39 +625,39 @@ export function RequestSheet(p: {
                 data-fkey="rq-request"
                 onClick={() => !sending && (p.type === 'movie' || nSel > 0) && setConfirm(true)}
               >
-                {sending ? <span class="spinner" /> : <Icon name="requests" />} {sending ? 'Requesting…' : reqLabel}
+                {sending ? <span class="spinner" /> : <Icon name="requests" />} {sending ? t('req.requesting') : reqLabel}
               </div>
             )}
             {!p.fromPage && (
               <div class="btn focusable" tabIndex={-1} data-fkey="rq-more" onClick={openPage}>
-                <Icon name="info" /> More Info
+                <Icon name="info" /> {t('act.moreInfo')}
               </div>
             )}
             <div class="btn focusable" tabIndex={-1} data-fkey="rq-close" onClick={() => p.onClose(changed.current)}>
-              Close
+              {t('common.close')}
             </div>
           </div>
-          {!d && !err && <div class="qc-wait rq-loading"><span class="spinner" /> Loading details…</div>}
+          {!d && !err && <div class="qc-wait rq-loading"><span class="spinner" /> {t('req.loading')}</div>}
         </div>
       </div>
       {confirm && (
         <div class="dialog-wrap rq-confirm-wrap" data-backdrop>
           <div class={'dialog rq-confirm' + (server ? ' with-opts' : '')} data-scope>
             <div class="dialog-col">
-              <h3>{server ? 'Request options' : 'Confirm request'}</h3>
+              <h3>{server ? t('req.options') : t('req.confirm')}</h3>
               <div class="rq-confirm-text">
-                {p.type === 'movie' ? `Request “${title}”?` : `Request ${allSelected && a === 'none' ? 'all seasons' : `season${nSel === 1 ? '' : 's'} ${[...(sel ?? [])].sort((x, y) => x - y).join(', ')}`} of “${title}”?`}
+                {ask}
                 <div class="muted">
-                  {p.user?.attributed ? `Filed as ${p.user.displayName}.` : 'Filed by the server admin.'} It downloads automatically once approved.
+                  {p.user?.attributed ? t('req.filedAs', { name: p.user.displayName }) : t('req.filedByAdmin')} {t('req.auto')}
                 </div>
               </div>
               {server && pick && <RequestOptions type={p.type} servers={opts!} server={server} pick={pick} onPick={setPick} />}
               <div class="btn-row" data-group="rq-confirm">
                 <div class="btn focusable" tabIndex={-1} data-autofocus data-fkey="rq-cancel" onClick={() => setConfirm(false)}>
-                  Cancel
+                  {t('common.cancel')}
                 </div>
                 <div class="btn focusable" tabIndex={-1} data-fkey="rq-confirm" onClick={submit}>
-                  <Icon name="requests" /> Request
+                  <Icon name="requests" /> {t('req.request')}
                 </div>
               </div>
             </div>
@@ -685,7 +709,7 @@ function OptRow<T extends string | number>(p: { label: string; id: string; value
           >
             {o.value === p.value && <Icon name="check" />}
             {o.label}
-            {o.value === p.def && <small class="rq-def">default</small>}
+            {o.value === p.def && <small class="rq-def">{t('req.default')}</small>}
           </div>
         ))}
       </div>
@@ -698,21 +722,21 @@ export function RequestOptions(p: { type: 'movie' | 'tv'; servers: ServerOpts[];
   return (
     <div class="rq-opts">
       {p.servers.length > 1 && (
-        <OptRow label="Server" id="srv" value={s.id} def={p.servers.find((x) => x.isDefault)?.id} options={p.servers.map((x) => ({ value: x.id, label: x.name }))} onPick={(id) => p.onPick(defaultPick(p.servers.find((x) => x.id === id)!))} />
+        <OptRow label={t('req.server')} id="srv" value={s.id} def={p.servers.find((x) => x.isDefault)?.id} options={p.servers.map((x) => ({ value: x.id, label: x.name }))} onPick={(id) => p.onPick(defaultPick(p.servers.find((x) => x.id === id)!))} />
       )}
-      <OptRow label="Quality" id="q" value={p.pick.profileId} def={s.activeProfileId} options={s.profiles.map((x) => ({ value: x.id, label: x.name }))} onPick={(v) => p.onPick({ ...p.pick, profileId: v })} />
+      <OptRow label={t('req.quality')} id="q" value={p.pick.profileId} def={s.activeProfileId} options={s.profiles.map((x) => ({ value: x.id, label: x.name }))} onPick={(v) => p.onPick({ ...p.pick, profileId: v })} />
       {p.type === 'movie' && (
         <OptRow
-          label="Grab when"
+          label={t('req.grabWhen')}
           id="ma"
           value={p.pick.minimumAvailability}
           def={s.minimumAvailability}
-          options={(Object.keys(MIN_AVAIL_LABEL) as MinAvail[]).map((v) => ({ value: v, label: MIN_AVAIL_LABEL[v] }))}
+          options={MIN_AVAILS.map((v) => ({ value: v, label: minAvailLabel(v) }))}
           onPick={(v) => p.onPick({ ...p.pick, minimumAvailability: v })}
         />
       )}
       {s.rootFolders.length > 1 && (
-        <OptRow label="Folder" id="rf" value={p.pick.rootFolder} def={s.activeDirectory} options={s.rootFolders.map((x) => ({ value: x.path, label: x.path }))} onPick={(v) => p.onPick({ ...p.pick, rootFolder: v })} />
+        <OptRow label={t('req.folder')} id="rf" value={p.pick.rootFolder} def={s.activeDirectory} options={s.rootFolders.map((x) => ({ value: x.path, label: x.path }))} onPick={(v) => p.onPick({ ...p.pick, rootFolder: v })} />
       )}
     </div>
   );

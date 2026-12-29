@@ -6,6 +6,7 @@ import { Item, seasons, episodes, thumbUrl, progressPct, fmtRuntime } from '../l
 import { pushHandler } from '../lib/input';
 import { current, focusEl, focusFirst, move } from '../lib/focus';
 import { log } from '../lib/log';
+import { seasonName, t as tr } from '../lib/i18n';
 
 export function EpisodesPanel({ ep, onPick, onClose }: { ep: Item; onPick: (e: Item) => void; onClose: () => void }) {
   const [ss, setSs] = useState<Item[] | null>(null);
@@ -84,13 +85,13 @@ export function EpisodesPanel({ ep, onPick, onClose }: { ep: Item; onPick: (e: I
     [ss, seasonId],
   );
 
-  const seasonName = ss?.find((s) => s.Id === seasonId)?.Name ?? '';
+  const curSeason = ss?.find((s) => s.Id === seasonId)?.Name ?? '';
   return (
     <div class="epp-wrap" data-backdrop>
       <aside class="epp" data-scope ref={ref}>
         <div class="epp-head">
           <div class="epp-series">{ep.SeriesName}</div>
-          <div class="epp-hint">LB / RB to change season</div>
+          <div class="epp-hint">{tr('epp.hint')}</div>
         </div>
         {ss && ss.length > 1 && (
           <div class="epp-seasons" data-group="epp-seasons" data-hscroll>
@@ -103,13 +104,13 @@ export function EpisodesPanel({ ep, onPick, onClose }: { ep: Item; onPick: (e: I
                   data-fkey={'epp-s-' + s.Id}
                   onClick={() => setSeasonId(s.Id)}
                 >
-                  {s.Name}
+                  {seasonName(s.Name)}
                 </div>
               ))}
             </div>
           </div>
         )}
-        {ss && ss.length <= 1 && <div class="epp-season-name">{seasonName}</div>}
+        {ss && ss.length <= 1 && <div class="epp-season-name">{seasonName(curSeason)}</div>}
         <div class="epp-list" data-vscroll data-margintop="2rem" data-marginbottom="2rem" data-group="epp-list">
           <div class="vtrack">
             {!eps &&
@@ -140,7 +141,7 @@ export function EpisodesPanel({ ep, onPick, onClose }: { ep: Item; onPick: (e: I
                         <i style={{ transform: `scaleX(${pct / 100})` }} />
                       </div>
                     )}
-                    {now && <div class="epp-now">Now Playing</div>}
+                    {now && <div class="epp-now">{tr('epp.now')}</div>}
                   </div>
                   <div class="epp-body">
                     <div class="epp-title">
@@ -148,7 +149,7 @@ export function EpisodesPanel({ ep, onPick, onClose }: { ep: Item; onPick: (e: I
                       {x.Name}
                     </div>
                     <div class="epp-meta">
-                      {played ? <span class="epp-watched">Watched</span> : pct > 0 ? <span>{Math.round(pct)}% watched</span> : null}
+                      {played ? <span class="epp-watched">{tr('epp.watched')}</span> : pct > 0 ? <span>{tr('epp.pct', { n: Math.round(pct) })}</span> : null}
                       {x.RunTimeTicks ? <span>{fmtRuntime(x.RunTimeTicks)}</span> : null}
                     </div>
                   </div>

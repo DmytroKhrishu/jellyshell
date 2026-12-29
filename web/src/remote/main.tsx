@@ -7,6 +7,8 @@ import '@fontsource-variable/inter';
 import { Icon, IconName } from '../components/icons';
 import { hostName, netError, online, pair, phoneName, send, startWatch, token, tv, unpairSelf } from './api';
 import { PlayerPanel } from './player';
+import { chooseLang, errMsg, lang, t } from './i18n';
+import { UI_LANGS } from '../lib/i18n/core';
 import './remote.css';
 
 type Mode = 'swipe' | 'dpad';
@@ -33,7 +35,7 @@ function PairScreen() {
       await pair(digits);
       history.replaceState(null, '', location.pathname + location.search);
     } catch (e: any) {
-      setErr(e?.message || 'Could not pair');
+      setErr(errMsg(e));
       setCode('');
       input.current?.focus();
     }
@@ -50,8 +52,8 @@ function PairScreen() {
       <div class="pair-ico">
         <Icon name="phone" />
       </div>
-      <h1>Pair with your TV</h1>
-      <p>On the TV open JellyShell → Settings → Phone remote, then enter the code shown there.</p>
+      <h1>{t('pair.title')}</h1>
+      <p>{t('pair.text')}</p>
       <input
         ref={input}
         class="pair-code"
@@ -69,10 +71,17 @@ function PairScreen() {
         }}
       />
       <button class="pair-go" disabled={busy || code.replace(/\D/g, '').length !== 6} onClick={() => go()}>
-        {busy ? 'Pairing…' : 'Pair'}
+        {busy ? t('pair.busy') : t('pair.go')}
       </button>
       {err && <div class="pair-err">{err}</div>}
-      {ios && !standalone && <p class="pair-tip">Tip: Share → Add to Home Screen gives you a full-screen remote. The pairing carries over.</p>}
+      {ios && !standalone && <p class="pair-tip">{t('pair.tip')}</p>}
+      <div class="pair-langs">
+        {UI_LANGS.map(([l, name]) => (
+          <button key={l} lang={l} class={l === lang.value ? 'sel' : ''} aria-pressed={l === lang.value} onClick={() => (chooseLang(l), setErr(''))}>
+            {name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -149,7 +158,7 @@ function SwipePad() {
   }, []);
   return (
     <div class={'pad swipe' + (pressed ? ' pressed' : '')} ref={ref}>
-      <div class="pad-hint">Swipe to move · tap for OK · hold for menu</div>
+      <div class="pad-hint">{t('pad.hint')}</div>
       {flash && <div key={flash.n} class={'pad-flash ' + flash.dir} />}
     </div>
   );
@@ -185,19 +194,19 @@ function DPad() {
   return (
     <div class="pad dpad">
       <div class="dpad-ring">
-        <HoldBtn a="up" class="dp up" label="Up">
+        <HoldBtn a="up" class="dp up" label={t('dir.up')}>
           <Icon name="chevUp" />
         </HoldBtn>
-        <HoldBtn a="left" class="dp left" label="Left">
+        <HoldBtn a="left" class="dp left" label={t('dir.left')}>
           <Icon name="chevLeft" />
         </HoldBtn>
         <HoldBtn a="select" class="dp ok" label="OK">
           OK
         </HoldBtn>
-        <HoldBtn a="right" class="dp right" label="Right">
+        <HoldBtn a="right" class="dp right" label={t('dir.right')}>
           <Icon name="chevRight" />
         </HoldBtn>
-        <HoldBtn a="down" class="dp down" label="Down">
+        <HoldBtn a="down" class="dp down" label={t('dir.down')}>
           <Icon name="chevDown" />
         </HoldBtn>
       </div>
@@ -207,8 +216,8 @@ function DPad() {
 
 // ---------------- keyboard sheet ----------------
 function KeyboardSheet({ onClose }: { onClose: () => void }) {
-  const t = tv.value?.text;
-  const [v, setV] = useState(t && !t.secret ? t.value : '');
+  const field = tv.value?.text;
+  const [v, setV] = useState(field && !field.secret ? field.value : '');
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef(0);
   useEffect(() => {
@@ -222,10 +231,10 @@ function KeyboardSheet({ onClose }: { onClose: () => void }) {
     <div class="kb">
       <div class="kb-bar">
         <span class="kb-label">
-          <Icon name="keyboard" /> {t ? `Typing in ${t.label}` : 'Type on the TV'}
+          <Icon name="keyboard" /> {field ? t('kb.in', { label: field.label }) : t('kb.tv')}
         </span>
         <button class="kb-done" onClick={onClose}>
-          Done
+          {t('done')}
         </button>
       </div>
       <form
@@ -242,9 +251,9 @@ function KeyboardSheet({ onClose }: { onClose: () => void }) {
       >
         <input
           ref={input}
-          type={t?.secret ? 'password' : 'search'}
+          type={field?.secret ? 'password' : 'search'}
           value={v}
-          placeholder={t?.secret ? 'Password' : 'Search or type…'}
+          placeholder={field?.secret ? t('kb.password') : t('kb.placeholder')}
           autocomplete="off"
           autocapitalize="none"
           autocorrect="off"
@@ -257,7 +266,7 @@ function KeyboardSheet({ onClose }: { onClose: () => void }) {
           }}
           onBlur={() => window.setTimeout(() => document.activeElement !== input.current && onClose(), 150)}
         />
-        <button type="submit" class="kb-enter" aria-label="Enter">
+        <button type="submit" class="kb-enter" aria-label={t('kb.enter')}>
           <Icon name="enter" />
         </button>
       </form>
@@ -314,29 +323,29 @@ function Remote() {
         <div class="tv">
           <span class={'dot' + (off ? ' off' : online.value ? ' on' : '')} />
           <span class="tv-name">{hostName.value}</span>
-          {(off || netError.value) && <span class="tv-off">{netError.value ? 'No connection' : 'Offline'}</span>}
+          {(off || netError.value) && <span class="tv-off">{netError.value ? t('net.none') : t('net.offline')}</span>}
         </div>
         <div class="seg" role="tablist">
-          <button class={mode === 'swipe' && !playerView ? 'sel' : ''} onClick={() => flip('swipe')} aria-label="Swipe pad">
+          <button class={mode === 'swipe' && !playerView ? 'sel' : ''} onClick={() => flip('swipe')} aria-label={t('pad.swipe')}>
             <Icon name="touchpad" />
           </button>
-          <button class={mode === 'dpad' && !playerView ? 'sel' : ''} onClick={() => flip('dpad')} aria-label="D-pad">
+          <button class={mode === 'dpad' && !playerView ? 'sel' : ''} onClick={() => flip('dpad')} aria-label={t('pad.dpad')}>
             <Icon name="gamepad" />
           </button>
           {np && !off && (
-            <button class={'seg-np' + (playerView ? ' sel' : '')} onClick={() => show('player')} aria-label="Now playing">
+            <button class={'seg-np' + (playerView ? ' sel' : '')} onClick={() => show('player')} aria-label={t('nowPlaying')}>
               <Icon name={np.paused ? 'pause' : 'play'} fill />
             </button>
           )}
         </div>
-        <button class="more" aria-label="Options" onClick={() => setMenu(!menu)}>
+        <button class="more" aria-label={t('options')} onClick={() => setMenu(!menu)}>
           <Icon name="more" />
         </button>
       </header>
       {menu && (
         <div class="menu" onClick={() => setMenu(false)}>
           <div class="menu-card" onClick={(e) => e.stopPropagation()}>
-            <div class="menu-title">Paired with {hostName.value}</div>
+            <div class="menu-title">{t('menu.paired', { host: hostName.value })}</div>
             <button
               class="menu-row danger"
               onClick={() => {
@@ -344,10 +353,10 @@ function Remote() {
                 void unpairSelf();
               }}
             >
-              <Icon name="close" /> Unpair this {phoneName() === 'Browser' ? 'device' : phoneName()}
+              <Icon name="close" /> {t('menu.unpair', { device: phoneName() === 'Browser' ? t('dev.device') : phoneName() === 'Android phone' ? t('dev.Android phone') : phoneName() })}
             </button>
             <button class="menu-row" onClick={() => setMenu(false)}>
-              Cancel
+              {t('cancel')}
             </button>
           </div>
         </div>
@@ -355,12 +364,12 @@ function Remote() {
 
       {off && !netError.value && (
         <div class="banner">
-          <Icon name="offline" /> {hostName.value} isn't listening. Open JellyShell on it.
+          <Icon name="offline" /> {t('net.notListening', { host: hostName.value })}
         </div>
       )}
       {!off && state?.text && !kb && (
         <button class="banner type" onClick={() => setKb(true)}>
-          <Icon name="keyboard" /> {state.text.label} is selected. Tap to type
+          <Icon name="keyboard" /> {t('kb.selected', { label: state.text.label })}
         </button>
       )}
       {playerView && np && <PlayerPanel p={np} />}
@@ -370,7 +379,7 @@ function Remote() {
             <div class="np-title">{np.title}</div>
             {np.sub && <div class="np-sub">{np.sub}</div>}
           </div>
-          <button class="np-pp" aria-label={np.paused ? 'Play' : 'Pause'} onPointerDown={(e) => (e.preventDefault(), buzz(), send({ playpause: true }))}>
+          <button class="np-pp" aria-label={np.paused ? t('np.play') : t('np.pause')} onPointerDown={(e) => (e.preventDefault(), buzz(), send({ playpause: true }))}>
             <Icon name={np.paused ? 'play' : 'pause'} fill />
           </button>
         </div>
@@ -387,11 +396,11 @@ function Remote() {
 
       <div class={'bottom' + (playerView ? ' hidden' : '')}>
         <div class="utils">
-          <Btn a="back" label="Back" icon="back" class="u" />
-          <Btn label="Keyboard" icon="keyboard" class="u" onTap={() => setKb(true)} />
-          <Btn a="view" label="View" icon="viewBtn" class="u" />
-          <Btn a="menu" label="Menu" icon="menuBtn" class="u" />
-          <Btn label="Play / pause" icon={np?.paused ? 'play' : 'pause'} class="u" onTap={() => send({ playpause: true })} />
+          <Btn a="back" label={t('btn.back')} icon="back" class="u" />
+          <Btn label={t('btn.keyboard')} icon="keyboard" class="u" onTap={() => setKb(true)} />
+          <Btn a="view" label={t('btn.view')} icon="viewBtn" class="u" />
+          <Btn a="menu" label={t('btn.menu')} icon="menuBtn" class="u" />
+          <Btn label={t('btn.pp')} icon={np?.paused ? 'play' : 'pause'} class="u" onTap={() => send({ playpause: true })} />
         </div>
         <div class="abxy">
           <Btn a="y" label="Y" text="Y" class="face y" />
@@ -407,6 +416,7 @@ function Remote() {
 }
 
 function App() {
+  document.title = t('title');
   return token.value ? <Remote /> : <PairScreen />;
 }
 

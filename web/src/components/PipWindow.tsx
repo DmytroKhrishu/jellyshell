@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { playback, pip, pipLeaving, pipSubsSupported, sendPipSubs, sendVideoRect, videoBehind } from '../lib/pip';
 import { dialog } from './Dialog';
 import { Icon } from './icons';
+import { t as tr } from '../lib/i18n';
 import '../styles/pip.css';
 
 export function PipWindow(p: { title: string; subtitle: string; subs: string; pct: number; loading: boolean; paused: boolean; onFull: () => void; onClose: () => void }) {
@@ -78,9 +79,9 @@ export function PipWindow(p: { title: string; subtitle: string; subs: string; pc
       class={'pip-win' + (animated ? ' pip-anim' : '') + (leaving ? ' leaving' : '')}
       ref={win}
       onClick={p.onFull}
-      title="Full screen"
+      title={tr('pl.fs')}
       role="button"
-      aria-label={'Picture in picture: ' + p.title}
+      aria-label={tr('pl.pipLabel', { title: p.title })}
     >
       <div class={'pip-box' + (covered ? ' covered' : '')} ref={box}>
         {p.loading && <div class="spinner" />}
@@ -95,12 +96,12 @@ export function PipWindow(p: { title: string; subtitle: string; subs: string; pc
         </div>
         <div class="pip-hint" aria-hidden="true">
           <Icon name="menuBtn" />
-          Full screen
+          {tr('pl.fs')}
         </div>
         <button
           class="pip-close"
-          aria-label="Stop playback"
-          title="Stop playback"
+          aria-label={tr('pl.stop')}
+          title={tr('pl.stop')}
           onClick={(e) => {
             e.stopPropagation();
             p.onClose();

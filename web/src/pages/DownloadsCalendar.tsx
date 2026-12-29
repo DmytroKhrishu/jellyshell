@@ -3,23 +3,19 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Icon, IconName } from '../components/icons';
 import { Img } from '../components/Img';
-import { CalEvent, getCalendar } from '../lib/seerr';
+import { CalEvent, epText, getCalendar, serviceError } from '../lib/seerr';
 import { addDays, dayKey, fmtDayDate, fmtTime, relDay } from '../lib/clock';
 import { focusEl, remember } from '../lib/focus';
 import { push } from '../lib/router';
 import { log } from '../lib/log';
+import { errText, lang, t, tk } from '../lib/i18n';
 import '../styles/calendar.css';
 
 /** Range shown: a week back (recent releases you may still want) to six weeks ahead. */
 const BACK_DAYS = 7;
 const AHEAD_DAYS = 42;
 
-const KIND: Record<CalEvent['kind'], { icon: IconName; label: string }> = {
-  episode: { icon: 'shows', label: 'Episode' },
-  cinema: { icon: 'cinema', label: 'In cinemas' },
-  digital: { icon: 'digital', label: 'Digital' },
-  physical: { icon: 'physical', label: 'Disc' },
-};
+const KIND_ICON: Record<CalEvent['kind'], IconName> = { episode: 'shows', cinema: 'cinema', digital: 'digital', physical: 'physical' };
 
 /**
  * TV/desktop (transform scroller): put the Today heading at the page's top margin, so D-pad Down from the sub-tab
@@ -76,8 +72,8 @@ export function DownloadsCalendar({
   useEffect(() => {
     if (!active) return;
     let alive = true;
-    const t = dayKey();
-    getCalendar(addDays(t, -BACK_DAYS), addDays(t, AHEAD_DAYS), demo)
+    const d0 = dayKey();
+    getCalendar(addDays(d0, -BACK_DAYS), addDays(d0, AHEAD_DAYS), demo)
       .then((d) => {
         if (!alive) return;
         setEvents(d.events);
@@ -114,8 +110,8 @@ export function DownloadsCalendar({
     if (!events) return;
     const n = events.length;
     const upcoming = events.filter((e) => e.date >= today).length;
-    onSummary(n ? `${upcoming} upcoming · ${n - upcoming} in the last week` : 'Nothing scheduled');
-  }, [events, today]);
+    onSummary(n ? t('cal.summary', { next: upcoming, past: n - upcoming }) : t('cal.nothing'));
+  }, [events, today, lang.value]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -133,8 +129,8 @@ export function DownloadsCalendar({
 
   return (
     <>
-      {err && <div class="rq-error">Couldn't load the calendar: {err}</div>}
-      {errors.length ? <div class="muted dl-warn">Partial data: {errors.join(' · ')}</div> : null}
+      {err && <div class="rq-error">{t('cal.error', { err: errText(err) })}</div>}
+      {errors.length ? <div class="muted dl-warn">{t('dl.partial', { err: errors.map(serviceError).join(' · ') })}</div> : null}
       {!events && !err && (
         <div class="cal-list">
           {[0, 1, 2, 3].map((i) => (
@@ -149,7 +145,7 @@ export function DownloadsCalendar({
               {evs.length === 0 ? (
                 <div data-scrollunit>
                   <DayHead day={day} n={0} />
-                  <div class="cal-none muted">Nothing releasing today</div>
+                  <div class="cal-none muted">{t('cal.noneToday')}</div>
                 </div>
               ) : (
                 evs.map((e, i) =>
@@ -180,25 +176,24 @@ function DayHead({ day, n }: { day: string; n: number }) {
     <h2 class="cal-dayhead">
       <span class="cal-rel">{rel ?? fmtDayDate(day)}</span>
       {rel && <span class="cal-date">{fmtDayDate(day)}</span>}
-      {n > 1 && <span class="cal-n">{n} releases</span>}
+      {n > 1 && <span class="cal-n">{t('cal.releases', { n })}</span>}
     </h2>
   );
 }
 
 function CalRow({ e, anchor, list }: { e: CalEvent; anchor: boolean; list: { current: HTMLElement | null } }) {
-  const k = KIND[e.kind];
   const multi = (e.count ?? 1) > 1;
   const state = e.hasFile
-    ? { cls: 'have', icon: 'watched' as IconName, label: 'Downloaded' }
+    ? { cls: 'have', icon: 'watched' as IconName, label: t('cal.downloaded') }
     : multi && e.filesHave
       ? {
           cls: 'part',
           icon: 'partial' as IconName,
-          label: `${e.filesHave}/${e.count} downloaded`,
+          label: t('cal.partDownloaded', { have: e.filesHave, count: e.count! }),
         }
       : e.date > dayKey() || (e.at && Date.parse(e.at) > Date.now())
-        ? { cls: 'soon', icon: 'clock' as IconName, label: 'Upcoming' }
-        : { cls: 'miss', icon: 'alert' as IconName, label: 'Missing' };
+        ? { cls: 'soon', icon: 'clock' as IconName, label: t('cal.upcoming') }
+        : { cls: 'miss', icon: 'alert' as IconName, label: t('cal.missing') };
   return (
     <div
       class={'cal-row focusable k-' + e.kind + (e.jellyfinId ? ' linked' : '')}
@@ -221,13 +216,13 @@ function CalRow({ e, anchor, list }: { e: CalEvent; anchor: boolean; list: { cur
       </div>
       <div class="cal-main">
         <div class="cal-title">{e.title}</div>
-        <div class="cal-sub">{e.subtitle}</div>
+        <div class="cal-sub">{epText(e.subtitle)}</div>
       </div>
       <div class="cal-side">
         <div class="cal-when">
           <span class={'cal-kind k-' + e.kind}>
-            <Icon name={k.icon} />
-            {k.label}
+            <Icon name={KIND_ICON[e.kind]} />
+            {tk(`cal.${e.kind}`)}
           </span>
           {e.at && <span class="cal-time">{fmtTime(Date.parse(e.at))}</span>}
         </div>

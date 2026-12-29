@@ -7,6 +7,7 @@ import { auth } from './jellyfin';
 import { isNative, send, onNative } from './bridge';
 import { log } from './log';
 import { boostSupported } from './webaudio';
+import { t } from './i18n';
 
 export interface BoostPref {
   db: number;
@@ -41,7 +42,7 @@ export function setBoost(p: Partial<BoostPref>, live = true) {
 /** Can this platform boost at all? Native: yes (FFmpeg filter path). Browser: Web Audio, not on iOS / Safari. */
 export const boostAvailable = () => isNative || boostSupported();
 
-export const boostLabel = (db: number) => (db > 0 ? `+${db} dB` : 'Off');
+export const boostLabel = (db: number) => (db > 0 ? t('unit.db', { n: db }) : t('common.off'));
 
 onNative((m: any) => {
   if (m.type !== 'audioBoost') return;

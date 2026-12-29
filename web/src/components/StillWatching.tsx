@@ -21,6 +21,7 @@ import { finder } from './SubtitleFinder';
 import { log } from '../lib/log';
 import { Img } from './Img';
 import { Icon } from './icons';
+import { t as tr } from '../lib/i18n';
 import '../styles/stillwatching.css';
 
 const SHORT_MS = 60 * 60_000;
@@ -160,11 +161,11 @@ function StillWatchingOverlay({ item, next, boundary, onContinue, onBack }: { it
       <div class="sw-shade" />
       <div class="sw-body">
         <div class="sw-kicker">{name}</div>
-        <h1 class="sw-title">Are you still watching?</h1>
-        {sub && <div class="sw-sub">{boundary && next ? 'Up next: ' : ''}{sub}</div>}
-        <div class="sw-note">Playback {boundary ? 'stopped' : 'paused'} after a long time with no input.</div>
+        <h1 class="sw-title">{tr('sw.title')}</h1>
+        {sub && <div class="sw-sub">{boundary && next ? tr('sw.upNext', { ep: sub }) : sub}</div>}
+        <div class="sw-note">{boundary ? tr('sw.stopped') : tr('sw.paused')}</div>
         <div class="btn focusable sw-btn" tabIndex={-1} data-autofocus data-fkey="sw-continue" ref={btn} onClick={onContinue}>
-          <Icon name="play" fill /> Continue watching
+          <Icon name="play" fill /> {tr('sw.continue')}
         </div>
       </div>
     </div>

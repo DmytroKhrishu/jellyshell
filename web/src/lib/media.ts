@@ -3,6 +3,7 @@ import { settings, langName } from './settings';
 import { resolveTracks } from './trackmatch';
 import { trackPref, trackScope } from './trackmem';
 import { log } from './log';
+import { t } from './i18n';
 
 export function streams(it: Item): MediaStream[] {
   return it.MediaSources?.[0]?.MediaStreams ?? it.MediaStreams ?? [];
@@ -13,7 +14,7 @@ export function videoStream(it: Item) {
 }
 
 export function audioLabel(s: MediaStream) {
-  const ch = s.Channels ? (s.Channels >= 8 ? '7.1' : s.Channels >= 6 ? '5.1' : s.Channels === 2 ? 'Stereo' : s.Channels === 1 ? 'Mono' : `${s.Channels}ch`) : '';
+  const ch = s.Channels ? (s.Channels >= 8 ? '7.1' : s.Channels >= 6 ? '5.1' : s.Channels === 2 ? t('track.stereo') : s.Channels === 1 ? t('track.mono') : t('track.channels', { n: s.Channels })) : '';
   const codec = codecName(s.Codec);
   return [s.Title && !/^(english|stereo|surround)$/i.test(s.Title) ? s.Title : langName(s.Language), [codec, ch].filter(Boolean).join(' ')]
     .filter(Boolean)
@@ -21,8 +22,8 @@ export function audioLabel(s: MediaStream) {
 }
 export function subLabel(s: MediaStream) {
   const bits = [langName(s.Language)];
-  if (s.IsForced) bits.push('Forced');
-  if (/sdh|hearing/i.test(s.Title ?? s.DisplayTitle ?? '')) bits.push('SDH');
+  if (s.IsForced) bits.push(t('track.forced'));
+  if (/sdh|hearing/i.test(s.Title ?? s.DisplayTitle ?? '')) bits.push(t('track.sdh'));
   if (s.Title && !bits.some((b) => s.Title!.includes(b)) && !/^(english|sdh)$/i.test(s.Title)) bits.push(s.Title);
   return bits.join(' · ');
 }

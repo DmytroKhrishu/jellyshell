@@ -6,7 +6,9 @@
 import { render } from 'preact';
 import { signal } from '@preact/signals';
 import { Item } from '../lib/jellyfin';
-import { SeriesJob, SeriesPlan, seriesPlan, startSeriesSubs, seriesJob, cancelSeriesJob, lang2Name, LANG3TO2 } from '../lib/subs';
+import { SeriesJob, SeriesPlan, seriesPlan, startSeriesSubs, seriesJob, cancelSeriesJob, lang2InText, lang2Name, LANG3TO2 } from '../lib/subs';
+import { epText } from '../lib/seerr';
+import { capFirst, errMsg, t } from '../lib/i18n';
 import { settings } from '../lib/settings';
 import { invalidate } from '../lib/datasync';
 import { log } from '../lib/log';
@@ -25,7 +27,7 @@ function prefLang() {
 export function openSeriesSubs(series: Item, seasonId?: string, lang = prefLang()) {
   ensureHost();
   // Instant feedback: the plan takes a second (Sonarr + Bazarr + Jellyfin lookups).
-  openPicker([{ title: 'Download subtitles', icon: 'findSubs', options: [{ label: 'Checking episodes…', value: 'wait', icon: 'busy', action: true, keep: true }], onPick: () => {} }]);
+  openPicker([{ title: t('ss.title'), icon: 'findSubs', options: [{ label: t('ss.checking'), value: 'wait', icon: 'busy', action: true, keep: true }], onPick: () => {} }]);
   const mine = dialog.value;
   seriesPlan(series.Id, lang)
     .then((plan) => {
@@ -36,70 +38,71 @@ export function openSeriesSubs(series: Item, seasonId?: string, lang = prefLang(
     .catch((e) => {
       log('series subs plan failed', String(e));
       if (dialog.value === mine) {
-        openPicker([{ title: 'Download subtitles', icon: 'findSubs', note: String(e?.message ?? e), options: [], onPick: () => {} }]);
+        openPicker([{ title: t('ss.title'), icon: 'findSubs', note: errMsg(e), options: [], onPick: () => {} }]);
       }
     });
 }
 
 function columns(series: Item, seasonId: string | undefined, plan: SeriesPlan): Column[] {
-  const name = lang2Name(plan.language);
+  const langRow = plan.languages.find((l) => l.code2 === plan.language);
+  const name = lang2InText(plan.language, langRow?.name);
   const job = subsJob.value && subsJob.value.state === 'running' ? subsJob.value : null;
   const season = plan.seasons.find((s) => s.jellyfinId === seasonId) ?? null;
   const cols: Column[] = [];
   if (job) {
     cols.push({
-      title: 'Download subtitles',
+      title: t('ss.title'),
       icon: 'findSubs',
-      note: `Running: ${job.seriesName}${job.season !== null ? ` season ${job.season}` : ''} · ${job.done}/${job.total}${job.current ? ` · ${job.current}` : ''}`,
-      options: [{ label: job.cancel ? 'Stopping after this episode…' : 'Stop after this episode', value: 'stop', action: true, icon: 'close' }],
+      note: t('ss.running', { what: job.season !== null ? t('ss.runningSeason', { series: job.seriesName, n: job.season }) : job.seriesName, done: job.done, total: job.total }) + (job.current ? ` · ${epText(job.current)}` : ''),
+      options: [{ label: job.cancel ? t('ss.stopping') : t('ss.stop'), value: 'stop', action: true, icon: 'close' }],
       onPick: () => {
         cancelSeriesJob(job.id)
           .then((j) => {
             subsJob.value = j;
-            showToast('Stopping after this episode');
+            showToast(t('ss.stoppingToast'));
           })
-          .catch((e) => showToast(String(e?.message ?? e)));
+          .catch((e) => showToast(errMsg(e)));
       },
     });
     return cols;
   }
-  const missingSub = (n: number, of: number) => (n ? `${n} of ${of} missing` : 'All have subtitles');
+  const missingSub = (n: number, of: number) => (n ? t('ss.missing', { n, of }) : t('ss.allHave'));
   // Every season (Specials last), then Whole series. The season open on the page starts focused (.sel).
   const ordered = [...plan.seasons.filter((s) => s.season > 0), ...plan.seasons.filter((s) => s.season === 0)];
   cols.push({
-    title: `${name} subtitles`,
+    title: capFirst(t('ss.langTitle', { lang: name })),
     icon: 'findSubs',
-    note: `Only episodes without ${name} subtitles. Existing files are never replaced. Takes ~10–60 s per episode; you can keep browsing.`,
+    note: t('ss.note', { lang: name }),
     options: [
       ...ordered.map((s) => ({
-        label: s.season === 0 ? 'Specials' : `Season ${s.season}`,
+        label: s.season === 0 ? t('season.specials') : t('season.name', { n: s.season }),
         value: 'season-' + s.season,
         sub: missingSub(s.missing, s.episodes),
         selected: s === season,
         action: true,
         icon: 'downloads' as const,
       })),
-      { label: 'Whole series', value: 'all', sub: missingSub(plan.missing, plan.episodes), selected: !season, action: true, icon: 'downloads' as const },
+      { label: t('ss.whole'), value: 'all', sub: missingSub(plan.missing, plan.episodes), selected: !season, action: true, icon: 'downloads' as const },
     ],
     onPick: (v) => {
       const picked = v.startsWith('season-') ? plan.seasons.find((s) => 'season-' + s.season === v) : undefined;
       const s = picked ? picked.season : null;
       const n = picked ? picked.missing : plan.missing;
-      if (!n) return showToast(`Every episode already has ${name} subtitles`);
+      if (!n) return showToast(t('ss.nothing', { lang: name }));
       startSeriesSubs(series.Id, s, plan.language)
         .then((j) => {
           track(j);
-          showToast(`Downloading ${name} subtitles for ${j.total} episode${j.total === 1 ? '' : 's'}`);
+          showToast(t('ss.started', { lang: name, n: j.total }));
         })
-        .catch((e) => showToast(String(e?.message ?? e), 5000));
+        .catch((e) => showToast(errMsg(e), 5000));
     },
   });
   if (plan.languages.length > 1) {
     cols.push({
-      title: 'Language',
+      title: t('ss.language'),
       icon: 'subtitles',
       // Action rows: a plain pick would close/overwrite the freshly reopened picker. Check icon marks the current one.
-      options: plan.languages.map((l) => ({ label: l.name, value: 'lang-' + l.code2, action: true, icon: l.code2 === plan.language ? ('check' as const) : ('subtitles' as const) })),
+      options: plan.languages.map((l) => ({ label: lang2Name(l.code2, l.name), value: 'lang-' + l.code2, action: true, icon: l.code2 === plan.language ? ('check' as const) : ('subtitles' as const) })),
       onPick: (v) => openSeriesSubs(series, seasonId, v.slice(5)), // recount for that language
     });
   }
@@ -129,11 +132,11 @@ function track(j: SeriesJob) {
 }
 
 function finished(j: SeriesJob) {
-  const parts = [`${j.created.length} downloaded`];
+  const parts = [t('ss.nDownloaded', { n: j.created.length })];
   const notFound = j.failed.length;
-  if (notFound) parts.push(`${notFound} not found`);
-  if (j.skipped.length) parts.push(`${j.skipped.length} already had subtitles`);
-  showToast(`${j.languageName} subtitles${j.state === 'cancelled' ? ' (stopped)' : ''}: ${parts.join(', ')}`, 7000);
+  if (notFound) parts.push(t('ss.nNotFound', { n: notFound }));
+  if (j.skipped.length) parts.push(t('ss.nSkipped', { n: j.skipped.length }));
+  showToast(t(j.state === 'cancelled' ? 'ss.doneStopped' : 'ss.done', { lang: lang2InText(j.language, j.languageName), parts: parts.join(', ') }), 7000);
   log('series subs done', j.id, j.state, { created: j.created, failed: j.failed, skipped: j.skipped });
   invalidate('series subs done', 1500);
   window.setTimeout(() => {
@@ -148,10 +151,10 @@ function JobPill() {
     <div class="ssub-pill" role="status">
       <Icon name="busy" class="ssub-spin" />
       <span>
-        Downloading subtitles {j.done}/{j.total}
+        {t('ss.pill', { done: j.done, total: j.total })}
         <span class="ssub-sub">
           {j.seriesName}
-          {j.season !== null ? ` · Season ${j.season}` : ''}
+          {j.season !== null ? ` · ${t('season.name', { n: j.season })}` : ''}
         </span>
       </span>
     </div>

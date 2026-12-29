@@ -11,6 +11,7 @@ import { openItem, playItem, playNow, isPlayTile, registerItem } from '../lib/ac
 import { pushHandler } from '../lib/input';
 import { current, focusEl, restoreIn } from '../lib/focus';
 import { dialog } from '../components/Dialog';
+import { num, t } from '../lib/i18n';
 
 interface HomeData {
   resume: Item[];
@@ -157,28 +158,28 @@ export function Home({ active, refreshKey }: { active: boolean; refreshKey: numb
           </>
         )}
         {data && data.resume.length > 0 && (
-          <Row title="Continue Watching" id="row-resume" kind="thumb">
+          <Row title={t('home.resume')} id="row-resume" kind="thumb">
             {data.resume.map((it) => (
               <Card key={it.Id} item={it} kind="thumb" fkey={'resume-' + it.Id} onSelect={select} onFocus={onCardFocus} />
             ))}
           </Row>
         )}
         {data && data.nextUp.length > 0 && (
-          <Row title="Next Up" id="row-nextup" kind="thumb">
+          <Row title={t('home.nextUp')} id="row-nextup" kind="thumb">
             {data.nextUp.map((it) => (
               <Card key={it.Id} item={it} kind="thumb" fkey={'next-' + it.Id} onSelect={select} onFocus={onCardFocus} />
             ))}
           </Row>
         )}
         {data && data.movies.length > 0 && (
-          <Row title="Latest Movies" id="row-movies">
+          <Row title={t('home.latestMovies')} id="row-movies">
             {data.movies.map((it) => (
               <Card key={it.Id} item={it} kind="poster" fkey={'lm-' + it.Id} onSelect={(i) => openItem(i)} onFocus={onCardFocus} />
             ))}
           </Row>
         )}
         {data && data.shows.length > 0 && (
-          <Row title="Latest Shows" id="row-shows">
+          <Row title={t('home.latestShows')} id="row-shows">
             {data.shows.map((it) => (
               <Card key={it.Id} item={it} kind="poster" fkey={'ls-' + it.Id} onSelect={(i) => openItem(i)} onFocus={onCardFocus} />
             ))}
@@ -204,7 +205,7 @@ function Hero({ item, count, idx, onFocus, onStep }: { item: Item; count: number
   registerItem(item);
   const resumable = progressPct(item) > 0;
   const isEp = item.Type === 'Episode';
-  const kicker = resumable ? 'Continue Watching' : item.Type === 'Series' ? 'New Episodes' : isEp ? 'Up Next' : 'Recently Added';
+  const kicker = resumable ? t('home.resume') : item.Type === 'Series' ? t('home.newEpisodes') : isEp ? t('home.upNext') : t('home.recentlyAdded');
   const title = isEp ? item.SeriesName ?? item.Name : item.Name;
   return (
     <div class="hero" data-scrolltop data-group="hero">
@@ -216,24 +217,24 @@ function Hero({ item, count, idx, onFocus, onStep }: { item: Item; count: number
           {!isEp && item.ProductionYear && <span>{item.ProductionYear}</span>}
           {item.OfficialRating && <span class="badge">{item.OfficialRating}</span>}
           {!!item.RunTimeTicks && <span>{fmtRuntime(item.RunTimeTicks)}</span>}
-          {item.CommunityRating && <span><Icon name="star" class="star" /> {item.CommunityRating.toFixed(1)}</span>}
+          {item.CommunityRating && <span><Icon name="star" class="star" /> {num(item.CommunityRating, 1)}</span>}
           {item.Genres?.length ? <span>{item.Genres.slice(0, 3).join(', ')}</span> : null}
         </div>
         {item.Overview && <div class="hero-overview">{item.Overview}</div>}
       </div>
       <div class="btn-row" data-block="left right" onFocusCapture={onFocus}>
         <div class="btn focusable" tabIndex={-1} data-autofocus data-item={item.Id} data-fkey="hero-play" onClick={() => playNow(item)}>
-          <Icon name="play" fill /> {resumable ? 'Resume' : 'Play'}
+          <Icon name="play" fill /> {resumable ? t('act.resume') : t('act.play')}
         </div>
         <div class="btn focusable" tabIndex={-1} data-item={item.Id} data-fkey="hero-info" onClick={() => openItem(item)}>
-          More Info
+          {t('act.moreInfo')}
         </div>
         {count > 1 && (
           <>
-            <div class="btn icon focusable hero-arrow hero-prev" tabIndex={-1} data-fkey="hero-prev" onClick={() => onStep(-1)} title="Previous">
+            <div class="btn icon focusable hero-arrow hero-prev" tabIndex={-1} data-fkey="hero-prev" onClick={() => onStep(-1)} title={t('home.prev')}>
               <Icon name="chevLeft" />
             </div>
-            <div class="btn icon focusable hero-arrow" tabIndex={-1} data-fkey="hero-next" onClick={() => onStep(1)} title="Next">
+            <div class="btn icon focusable hero-arrow" tabIndex={-1} data-fkey="hero-next" onClick={() => onStep(1)} title={t('home.next')}>
               <Icon name="chevRight" />
             </div>
           </>

@@ -7,13 +7,14 @@ import { createPortal } from 'preact/compat';
 import { Icon } from './icons';
 import { showToast } from './Dialog';
 import { Item } from '../lib/jellyfin';
-import { SDetail, Me, ServerOpts, AVAIL_LABEL, Avail, createRequest, getDetail, me as getMe, requestOptions, titleOf } from '../lib/seerr';
+import { SDetail, Me, ServerOpts, availLabel, Avail, createRequest, getDetail, me as getMe, requestOptions, titleOf } from '../lib/seerr';
 import { seerrRows } from '../lib/franchise';
 import { caps } from '../lib/caps';
 import { focusEl, focusFirst } from '../lib/focus';
 import { pushHandler } from '../lib/input';
 import { log } from '../lib/log';
 import { CHIP_ICON, seasonState, ReqPick, defaultPick, advancedBody, RequestOptions } from '../pages/Requests';
+import { errText, t } from '../lib/i18n';
 import '../styles/requests.css';
 import '../styles/tmdb.css';
 import '../styles/request-seasons.css';
@@ -42,7 +43,6 @@ function rowsFor(d: SDetail, jfSeasons: Item[]): SeasonRow[] {
     });
 }
 
-const LABEL: Record<SState, string> = { ...AVAIL_LABEL, library: 'In library' };
 const fmtList = (ns: number[]) => {
   // 3,4,5,6,8 -> "3–6, 8"
   const out: string[] = [];
@@ -85,9 +85,9 @@ export function RequestSeasonsButton({ series, jfSeasons }: { series: Item; jfSe
 
   return (
     <>
-      <div class="btn focusable" tabIndex={-1} data-fkey="act-reqseasons" ref={btn} onClick={() => setOpen(true)} title={`${free.length} season${free.length === 1 ? '' : 's'} not in the library`}>
+      <div class="btn focusable" tabIndex={-1} data-fkey="act-reqseasons" ref={btn} onClick={() => setOpen(true)} title={t('reqs.missing', { n: free.length })}>
         <Icon name="requests" />
-        Request more seasons
+        {t('reqs.button')}
       </div>
       {open &&
         createPortal(
@@ -172,13 +172,13 @@ function RequestSeasonsModal(p: { series: Item; tmdb: number; d: SDetail; rows: 
     try {
       const adv = advancedBody(server, pick, 'tv');
       const r = await createRequest({ mediaType: 'tv', mediaId: p.tmdb, seasons: picked, ...adv });
-      const what = `${picked.length === 1 ? 'Season' : 'Seasons'} ${fmtList(picked)}`;
-      showToast(r.attributed ? `${what} requested as ${r.attributedTo}` : `${what} requested (filed by the server admin)`, 4000);
+      const what = t(picked.length === 1 ? 'req.season' : 'req.seasons', { list: fmtList(picked) });
+      showToast(r.attributed ? t('reqs.doneAs', { what, name: r.attributedTo }) : t('reqs.doneByAdmin', { what }), 4000);
       log('seerr request created', { id: r.request.id, type: 'tv', tmdb: p.tmdb, seasons: picked, adv, from: 'series page' });
       p.onClose(true);
     } catch (e: any) {
       log('seerr request failed', String(e?.message ?? e));
-      setErr(`Request failed: ${e?.message ?? e}`);
+      setErr(t('req.failed', { err: errText(e) }));
       setSending(false);
     }
   };
@@ -190,19 +190,21 @@ function RequestSeasonsModal(p: { series: Item; tmdb: number; d: SDetail; rows: 
         <div class="dialog-col">
           <h3>
             <Icon name="requests" />
-            Request more seasons
+            {t('reqs.button')}
           </h3>
           <div class="rq-confirm-text">
             {title}
             <div class="muted">
-              {nLib ? `${nLib} of ${p.rows.length} seasons are in the library or already requested. ` : ''}
-              Pick the ones to download. {user ? (user.attributed ? `Filed as ${user.displayName}.` : 'Filed by the server admin.') : ''}
+              {nLib ? t('reqs.have', { n: nLib, total: p.rows.length }) : ''}
+              {t('reqs.pick')}
+              {user ? (user.attributed ? t('req.filedAs', { name: user.displayName }) : t('req.filedByAdmin')) : ''}
             </div>
           </div>
           <div class="rq-seasons rqm-seasons" data-group="rqm-seasons">
             {free.length > 1 && (
               <div class={'pill focusable' + (all ? ' selected' : '')} tabIndex={-1} data-fkey="rqm-all" onClick={() => setSel(all ? new Set() : new Set(free))}>
-                {all && <Icon name="check" />}All missing
+                {all && <Icon name="check" />}
+                {t('reqs.allMissing')}
               </div>
             )}
             {p.rows.map((r) => {
@@ -215,12 +217,12 @@ function RequestSeasonsModal(p: { series: Item; tmdb: number; d: SDetail; rows: 
                   class={'pill rq-season rqm-season focusable' + (isFree ? ' free' : ' locked ' + (r.st === 'library' ? 'available' : r.st)) + (on ? ' selected' : '')}
                   tabIndex={-1}
                   data-fkey={'rqm-s-' + r.n}
-                  title={LABEL[r.st]}
+                  title={availLabel(r.st)}
                   onClick={() => isFree && toggle(r.n)}
                 >
                   {isFree ? on && <Icon name="check" /> : icon && <Icon name={icon} />}
-                  S{r.n}
-                  <small>{isFree ? (r.unaired ? 'Not aired' : `${r.episodes} ep`) : LABEL[r.st]}</small>
+                  {t('season.pill', { n: r.n })}
+                  <small>{isFree ? (r.unaired ? t('reqs.notAired') : t('n.epShort', { n: r.episodes })) : availLabel(r.st)}</small>
                 </div>
               );
             })}
@@ -229,11 +231,11 @@ function RequestSeasonsModal(p: { series: Item; tmdb: number; d: SDetail; rows: 
           {err && <div class="err rq-err">{err}</div>}
           <div class="btn-row" data-group="rqm-actions">
             <div class="btn focusable" tabIndex={-1} data-fkey="rqm-cancel" onClick={() => !sending && p.onClose()}>
-              Cancel
+              {t('common.cancel')}
             </div>
             <div class={'btn focusable' + (picked.length ? '' : ' disabled')} tabIndex={-1} data-fkey="rqm-request" onClick={submit}>
               {sending ? <span class="spinner" /> : <Icon name="requests" />}
-              {sending ? 'Requesting…' : picked.length ? `Request ${picked.length} season${picked.length === 1 ? '' : 's'}` : 'Pick a season'}
+              {sending ? t('req.requesting') : picked.length ? t('req.nSeasons', { n: picked.length }) : t('reqs.pickOne')}
             </div>
           </div>
         </div>

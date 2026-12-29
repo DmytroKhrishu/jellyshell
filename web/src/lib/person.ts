@@ -2,8 +2,9 @@
 // Seerr calls go through the page-server proxy (GET-only allow-list in web-poc/arr_proxy.py) and are optional:
 // bundled mode / Seerr down still shows the Jellyfin half.
 import { api, auth, imageUrl, Item, ItemsResult } from './jellyfin';
-import { call as seerrCall, tmdbImg } from './seerr';
+import { getPerson, getPersonCredits, tmdbImg } from './seerr';
 import { log } from './log';
+import { lang, tOpt } from './i18n';
 
 export interface SPerson {
   id: number;
@@ -115,8 +116,8 @@ export function libraryIndex(): Promise<Map<string, Item>> {
 }
 
 // ---------- Seerr ----------
-export const seerrPerson = (id: number) => seerrCall<SPerson>(`/api/seerr/person/${id}`);
-export const seerrCredits = (id: number) => seerrCall<{ cast: SCredit[]; crew: SCredit[] }>(`/api/seerr/person/${id}/combined_credits`);
+export const seerrPerson = (id: number) => getPerson<SPerson>(id);
+export const seerrCredits = (id: number) => getPersonCredits<{ cast: SCredit[]; crew: SCredit[] }>(id);
 
 // Talk / news / reality TV appearances drown the real filmography.
 const NOISE_GENRES = new Set([10763, 10764, 10767]);
@@ -131,7 +132,7 @@ export function buildCredits(c: { cast: SCredit[]; crew: SCredit[] }, knownFor: 
     if (x.mediaType !== 'movie' && x.mediaType !== 'tv') continue;
     if (x.mediaType === 'tv' && x.genreIds?.some((g) => NOISE_GENRES.has(g))) continue;
     const key = `${x.mediaType}:${x.id}`;
-    const role = x.character?.trim() || x.job || '';
+    const role = x.character?.trim() || (x.job ? tOpt('job.' + x.job) ?? x.job : '');
     const prev = out.get(key);
     if (prev) {
       if (role && !prev.role.split(' / ').includes(role)) prev.role = prev.role ? `${prev.role} / ${role}` : role;
@@ -180,7 +181,9 @@ export async function loadPerson(jfId?: string, tmdbId?: number): Promise<Person
   ] as const);
   if (!jf && !sp) throw new Error(seerrError ?? 'Person not found');
   // Only a TMDB id (e.g. from a Seerr cast list): look the person up in Jellyfin by name.
-  const realJf = jfId ?? (sp ? await findJfPerson(sp.name, tmdb).catch(() => undefined) : undefined);
+  // By the default (English) name: a localized one ("Роберт Дауні-молодший") isn't in Jellyfin.
+  const jfName = jfId || !sp ? '' : lang.value === 'en' ? sp.name : (await getPerson<SPerson>(sp.id, false).catch(() => sp)).name;
+  const realJf = jfId ?? (jfName ? await findJfPerson(jfName, tmdb).catch(() => undefined) : undefined);
   const items = realJf ? (await personItems(realJf).catch(() => null))?.Items ?? [] : [];
 
   const credits = sc ? buildCredits(sc, sp?.knownForDepartment, lib) : [];
@@ -197,7 +200,8 @@ export async function loadPerson(jfId?: string, tmdbId?: number): Promise<Person
     deathday: sp?.deathday ?? jf?.EndDate ?? null,
     place: sp?.placeOfBirth ?? jf?.ProductionLocations?.[0] ?? null,
     // Seerr's biography is the full TMDB text; Jellyfin's Overview is the same source but can be stale or empty.
-    bio: (sp?.biography && sp.biography.length >= (jf?.Overview?.length ?? 0) ? sp.biography : jf?.Overview) || sp?.biography || undefined,
+    // Another language: Seerr's text wins even when it is shorter than Jellyfin's English one.
+    bio: (sp?.biography && (lang.value !== 'en' || sp.biography.length >= (jf?.Overview?.length ?? 0)) ? sp.biography : jf?.Overview) || sp?.biography || undefined,
     aka: sp?.alsoKnownAs,
     jfId: realJf,
     tmdbId: tmdb,

@@ -2,6 +2,7 @@ import { Item, setFavorite, setPlayed, removeFromResume, seriesNextUp, api, auth
 import { push } from './router';
 import { openPicker, showToast, Opt } from '../components/Dialog';
 import { log } from './log';
+import { t } from './i18n';
 
 /** Data attached to focusable cards so global shortcuts (X / Menu) can act on them. */
 const registry = new Map<string, Item>();
@@ -52,13 +53,13 @@ export function contextMenu(it: Item, onChange?: (it: Item) => void) {
   const container = it.Type === 'Series' || it.Type === 'Season' || it.Type === 'BoxSet';
   // Order: primary action first (it gets focus), then navigation, then state changes.
   const opts: Opt[] = [
-    ...(!container ? [{ label: resumable ? 'Resume' : 'Play', value: 'play', icon: 'play' as const } as Opt] : [{ label: 'Play', value: 'playnow', icon: 'play' as const } as Opt]),
-    ...(resumable ? [{ label: 'Play from beginning', value: 'restart', icon: 'restart' as const } as Opt] : []),
-    { label: it.Type === 'Episode' ? 'Go to episode' : 'Open details', value: 'info', icon: 'info' as const },
-    ...(it.Type === 'Episode' && it.SeriesId ? [{ label: 'Go to series', value: 'series', icon: 'shows' as const } as Opt] : []),
-    { label: played ? 'Mark as unwatched' : 'Mark as watched', value: 'played', icon: played ? ('undo' as const) : ('watched' as const) },
-    ...(resumable && !container ? [{ label: 'Remove from Continue Watching', value: 'unresume', icon: 'close' as const } as Opt] : []),
-    { label: fav ? 'Remove from favorites' : 'Add to favorites', value: 'fav', icon: 'heart' as const },
+    ...(!container ? [{ label: resumable ? t('act.resume') : t('act.play'), value: 'play', icon: 'play' as const } as Opt] : [{ label: t('act.play'), value: 'playnow', icon: 'play' as const } as Opt]),
+    ...(resumable ? [{ label: t('act.playFromStart'), value: 'restart', icon: 'restart' as const } as Opt] : []),
+    { label: it.Type === 'Episode' ? t('act.goEpisode') : t('act.openDetails'), value: 'info', icon: 'info' as const },
+    ...(it.Type === 'Episode' && it.SeriesId ? [{ label: t('act.goSeries'), value: 'series', icon: 'shows' as const } as Opt] : []),
+    { label: played ? t('act.markUnwatched') : t('act.markWatched'), value: 'played', icon: played ? ('undo' as const) : ('watched' as const) },
+    ...(resumable && !container ? [{ label: t('act.removeResume'), value: 'unresume', icon: 'close' as const } as Opt] : []),
+    { label: fav ? t('act.favRemove') : t('act.favAdd'), value: 'fav', icon: 'heart' as const },
   ];
   openPicker([
     {
@@ -74,22 +75,22 @@ export function contextMenu(it: Item, onChange?: (it: Item) => void) {
           else if (v === 'played') {
             const ud = await setPlayed(it.Id, !played);
             it.UserData = { ...it.UserData, ...ud };
-            showToast(!played ? 'Marked as watched' : 'Marked as unwatched');
+            showToast(!played ? t('act.watchedDone') : t('act.unwatchedDone'));
             onChange?.(it);
           } else if (v === 'unresume') {
             const ud = await removeFromResume(it.Id);
             it.UserData = { ...it.UserData, ...ud };
-            showToast('Removed from Continue Watching');
+            showToast(t('act.resumeRemoved'));
             onChange?.(it);
           } else if (v === 'fav') {
             const ud = await setFavorite(it.Id, !fav);
             it.UserData = { ...it.UserData, ...ud };
-            showToast(!fav ? 'Added to favorites' : 'Removed from favorites');
+            showToast(!fav ? t('act.favAdded') : t('act.favRemoved'));
             onChange?.(it);
           }
         } catch (e) {
           log('context action failed', v, String(e));
-          showToast('Action failed');
+          showToast(t('act.failed'));
         }
       },
     },

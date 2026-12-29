@@ -8,18 +8,10 @@ import { useInitialFocus } from '../lib/useInitialFocus';
 import { openItem } from '../lib/actions';
 import { openPicker } from '../components/Dialog';
 import { focusFirst } from '../lib/focus';
+import { errText, t, tk } from '../lib/i18n';
 
-const SORTS: { key: SortKey; label: string }[] = [
-  { key: 'SortName', label: 'A–Z' },
-  { key: 'DateCreated', label: 'Date added' },
-  { key: 'ProductionYear', label: 'Year' },
-  { key: 'CommunityRating', label: 'Rating' },
-];
-const FILTERS: { key: WatchedFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'unwatched', label: 'Unwatched' },
-  { key: 'watched', label: 'Watched' },
-];
+const SORTS: SortKey[] = ['SortName', 'DateCreated', 'ProductionYear', 'CommunityRating'];
+const FILTERS: WatchedFilter[] = ['all', 'unwatched', 'watched'];
 
 export function Library({ type, title, active, refreshKey }: { type: 'Movie' | 'Series'; title: string; active: boolean; refreshKey: number }) {
   const prefKey = `jellyshell.lib.${type}`;
@@ -31,8 +23,6 @@ export function Library({ type, title, active, refreshKey }: { type: 'Movie' | '
   useInitialFocus(ref, active, !!data);
 
   const persist = (s: SortKey, w: WatchedFilter) => localStorage.setItem(prefKey, JSON.stringify({ sort: s, watched: w }));
-  const sortLabel = SORTS.find((s) => s.key === sort)!.label;
-  const filterLabel = FILTERS.find((f) => f.key === watched)!.label;
 
   return (
     <div class="vscroll" ref={ref} data-vscroll data-margintop="10rem" data-marginbottom="6rem" data-group={'lib-' + type}>
@@ -45,8 +35,8 @@ export function Library({ type, title, active, refreshKey }: { type: 'Movie' | '
             onClick={() =>
               openPicker([
                 {
-                  title: 'Sort by',
-                  options: SORTS.map((s) => ({ label: s.label, value: s.key, selected: s.key === sort })),
+                  title: t('lib.sortBy'),
+                  options: SORTS.map((s) => ({ label: tk(`lib.sort.${s}`), value: s, selected: s === sort })),
                   onPick: (v) => {
                     setSort(v as SortKey);
                     persist(v as SortKey, watched);
@@ -55,7 +45,7 @@ export function Library({ type, title, active, refreshKey }: { type: 'Movie' | '
               ])
             }
           >
-            Sort: {sortLabel} <Icon name="chevDown" class="chev" />
+            {t('lib.sort', { by: tk(`lib.sort.${sort}`) })} <Icon name="chevDown" class="chev" />
           </div>
           <div
             class="pill focusable"
@@ -63,8 +53,8 @@ export function Library({ type, title, active, refreshKey }: { type: 'Movie' | '
             onClick={() =>
               openPicker([
                 {
-                  title: 'Show',
-                  options: FILTERS.map((f) => ({ label: f.label, value: f.key, selected: f.key === watched })),
+                  title: t('lib.show'),
+                  options: FILTERS.map((f) => ({ label: tk(`lib.filter.${f}`), value: f, selected: f === watched })),
                   onPick: (v) => {
                     setWatched(v as WatchedFilter);
                     persist(sort, v as WatchedFilter);
@@ -73,7 +63,7 @@ export function Library({ type, title, active, refreshKey }: { type: 'Movie' | '
               ])
             }
           >
-            {filterLabel} <Icon name="chevDown" class="chev" />
+            {tk(`lib.filter.${watched}`)} <Icon name="chevDown" class="chev" />
           </div>
           {(sort !== 'SortName' || watched !== 'all') && (
             <div
@@ -89,12 +79,12 @@ export function Library({ type, title, active, refreshKey }: { type: 'Movie' | '
                 requestAnimationFrame(() => focusFirst(head));
               }}
             >
-              Reset
+              {t('lib.reset')}
             </div>
           )}
-          <span class="count">{data ? `${data.TotalRecordCount} ${type === 'Movie' ? 'movies' : 'shows'}` : ''}</span>
+          <span class="count">{data ? t(type === 'Movie' ? 'n.movies' : 'n.shows', { n: data.TotalRecordCount }) : ''}</span>
         </div>
-        {error && <div class="err">Couldn't load library: {String(error.message)}</div>}
+        {error && <div class="err">{t('lib.error', { err: errText(error) })}</div>}
         {!data && loading && (
           <div class="grid">
             {Array.from({ length: 21 }, (_, i) => (
@@ -104,7 +94,7 @@ export function Library({ type, title, active, refreshKey }: { type: 'Movie' | '
             ))}
           </div>
         )}
-        {data && data.Items.length === 0 && <div class="dim" style={{ fontSize: '1.4rem' }}>Nothing here with this filter.</div>}
+        {data && data.Items.length === 0 && <div class="dim" style={{ fontSize: '1.4rem' }}>{t('lib.empty')}</div>}
         {data && (
           <div class="grid" data-group={'grid-' + type} key={sort + watched}>
             {data.Items.map((it: Item, i) => (

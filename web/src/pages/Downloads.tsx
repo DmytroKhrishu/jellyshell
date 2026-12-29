@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon, IconName } from '../components/icons';
 import { Img } from '../components/Img';
 import { setBackdrop } from '../components/Backdrop';
-import { DlItem, Downloads as DL, Recent, fmtAgo, fmtBytes, fmtEta, getDownloads } from '../lib/seerr';
+import { DlItem, Downloads as DL, Recent, epText, fmtAgo, fmtBytes, fmtEta, getDownloads, serviceError } from '../lib/seerr';
 import { useInitialFocus } from '../lib/useInitialFocus';
 import { push } from '../lib/router';
 import { focusEl } from '../lib/focus';
 import { log } from '../lib/log';
 import { DownloadsCalendar } from './DownloadsCalendar';
+import { errMsg, errText, num, t, tk } from '../lib/i18n';
 
 const STATUS_ICON: Record<DlItem['status'], IconName> = {
   downloading: 'downloads',
@@ -19,21 +20,13 @@ const STATUS_ICON: Record<DlItem['status'], IconName> = {
   failed: 'alert',
 };
 
-const STATUS_LABEL: Record<DlItem['status'], string> = {
-  downloading: 'Downloading',
-  queued: 'Queued',
-  importing: 'Importing',
-  stalled: 'Stalled',
-  failed: 'Failed',
-};
-
 /** ?dldemo=1 in the page URL shows sample rows (UI testing when nothing is downloading). */
 const DEMO = new URLSearchParams(location.search).has('dldemo');
 
 type Sub = 'queue' | 'calendar';
-const SUBS: { id: Sub; label: string; icon: IconName }[] = [
-  { id: 'queue', label: 'Queue', icon: 'downloads' },
-  { id: 'calendar', label: 'Calendar', icon: 'calendar' },
+const SUBS: { id: Sub; icon: IconName }[] = [
+  { id: 'queue', icon: 'downloads' },
+  { id: 'calendar', icon: 'calendar' },
 ];
 /** Last sub-tab, per session (a fresh app start opens the queue). */
 const SUB_KEY = 'jellyshell.dl.sub';
@@ -104,26 +97,27 @@ export function Downloads({ active }: { active: boolean }) {
     <div class="vscroll" ref={ref} data-vscroll data-margintop="10rem" data-marginbottom="4rem" data-group="downloads">
       <div class="vtrack page-pad">
         <div class="lib-head dl-head" data-scrolltop>
-          <h1>Downloads</h1>
+          <h1>{t('tab.downloads')}</h1>
           <div class="dl-subtabs" role="tablist" data-group="dl-sub">
-            {SUBS.map((t) => (
+            {SUBS.map((x) => (
               <div
-                key={t.id}
+                key={x.id}
                 role="tab"
-                aria-selected={sub === t.id}
-                class={'pill focusable' + (sub === t.id ? ' selected' : '')}
+                aria-selected={sub === x.id}
+                class={'pill focusable' + (sub === x.id ? ' selected' : '')}
                 tabIndex={-1}
-                data-fkey={'dl-sub-' + t.id}
-                onClick={() => pick(t.id)}
+                data-fkey={'dl-sub-' + x.id}
+                onClick={() => pick(x.id)}
               >
-                <Icon name={t.icon} />
-                {t.label}
+                <Icon name={x.icon} />
+                {tk(`dl.${x.id}`)}
               </div>
             ))}
           </div>
           {sub === 'queue' && data && (
             <span class="count">
-              {items.length ? `${items.length} in queue · ${fmtBytes(totalSpeed)}/s` : 'Idle'} · updates every 5 s
+              {items.length ? t('dl.summary', { n: items.length, speed: t('unit.perSec', { size: fmtBytes(totalSpeed) }) }) : t('dl.idle')}
+              {t('dl.updates')}
             </span>
           )}
           {sub === 'calendar' && calSummary && <span class="count">{calSummary}</span>}
@@ -131,8 +125,8 @@ export function Downloads({ active }: { active: boolean }) {
         {sub === 'calendar' && <DownloadsCalendar active={active} demo={DEMO} onReady={() => setCalReady(true)} onSummary={setCalSummary} />}
         {sub === 'queue' && (
           <>
-        {err && <div class="rq-error">Couldn't load downloads: {err}</div>}
-        {data?.errors.length ? <div class="muted dl-warn">Partial data: {data.errors.join(' · ')}</div> : null}
+        {err && <div class="rq-error">{t('dl.error', { err: errText(err) })}</div>}
+        {data?.errors.length ? <div class="muted dl-warn">{t('dl.partial', { err: data.errors.map(serviceError).join(' · ') })}</div> : null}
         {!data && !err && (
           <div class="dl-list">
             {[0, 1, 2].map((i) => (
@@ -143,8 +137,8 @@ export function Downloads({ active }: { active: boolean }) {
         {data && !items.length && (
           <div class="dl-empty focusable" tabIndex={-1} data-fkey="dl-empty" data-scrolltop>
             <div class="dl-empty-ico"><Icon name="downloads" /></div>
-            <div class="dl-empty-title">Nothing is downloading</div>
-            <div class="muted">Requested titles show up here while they download.</div>
+            <div class="dl-empty-title">{t('dl.emptyTitle')}</div>
+            <div class="muted">{t('dl.emptyText')}</div>
           </div>
         )}
         {items.length > 0 && (
@@ -156,7 +150,7 @@ export function Downloads({ active }: { active: boolean }) {
         )}
         {recent.length > 0 && (
           <section class="dl-recent" data-group="dl-recent" data-scrollunit>
-            <h2 class="row-title">Recently imported</h2>
+            <h2 class="row-title">{t('dl.recent')}</h2>
             <div class="dl-recent-grid">
               {recent.map((r) => (
                 <RecentRow key={r.id} r={r} />
@@ -187,23 +181,23 @@ function DlRow({ it }: { it: DlItem }) {
         <div class="dl-top">
           <div class="dl-title">
             {it.title}
-            {it.subtitle && <span class="dl-sub">{it.subtitle}</span>}
+            {it.subtitle && <span class="dl-sub">{epText(it.subtitle)}</span>}
           </div>
-          <div class={'dl-status ' + it.status}><Icon name={STATUS_ICON[it.status]} />{STATUS_LABEL[it.status]}</div>
-          {it.jellyfinId && <div class="dl-open">In library <Icon name="chevRight" /></div>}
+          <div class={'dl-status ' + it.status}><Icon name={STATUS_ICON[it.status]} />{tk(`dl.st.${it.status}`)}</div>
+          {it.jellyfinId && <div class="dl-open">{t('dl.inLibrary')} <Icon name="chevRight" /></div>}
         </div>
         <div class="dl-bar">
           <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, it.percent / 100))})` }} />
         </div>
         <div class="dl-meta">
-          <span class="dl-pct">{it.percent.toFixed(it.percent < 10 ? 1 : 0)}%</span>
+          <span class="dl-pct">{num(it.percent, it.percent < 10 ? 1 : 0)}%</span>
           <span>
-            {fmtBytes(Math.max(0, it.size - it.sizeLeft))} of {fmtBytes(it.size)}
+            {t('dl.of', { done: fmtBytes(Math.max(0, it.size - it.sizeLeft)), total: fmtBytes(it.size) })}
           </span>
-          {it.status === 'downloading' && <span>{fmtBytes(it.speed)}/s</span>}
-          {(it.status === 'downloading' || it.status === 'stalled') && <span>ETA {fmtEta(it.eta)}</span>}
+          {it.status === 'downloading' && <span>{t('unit.perSec', { size: fmtBytes(it.speed) })}</span>}
+          {(it.status === 'downloading' || it.status === 'stalled') && <span>{t('dl.eta', { eta: fmtEta(it.eta) })}</span>}
           {it.quality && <span class="badge">{it.quality}</span>}
-          {it.message && <span class="dl-msg">{it.message}</span>}
+          {it.message && <span class="dl-msg">{errMsg(it.message)}</span>}
         </div>
       </div>
     </div>
@@ -218,7 +212,7 @@ function RecentRow({ r }: { r: Recent }) {
       </div>
       <div class="dl-main">
         <div class="dl-title">{r.title}</div>
-        <div class="dl-sub2">{[r.subtitle, r.quality].filter(Boolean).join(' · ')}</div>
+        <div class="dl-sub2">{[epText(r.subtitle), r.quality].filter(Boolean).join(' · ')}</div>
         <div class="dl-sub2 muted">{r.date ? fmtAgo(r.date) : ''}</div>
       </div>
       {r.jellyfinId && <div class="dl-chev"><Icon name="chevRight" /></div>}

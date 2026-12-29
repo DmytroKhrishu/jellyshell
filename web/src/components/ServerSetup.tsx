@@ -13,6 +13,8 @@ import { log } from '../lib/log';
 import { BUNDLED_DEFAULT_SERVER, noPageServer } from '../lib/uisource';
 import { normalizePageServer, setUiServer, uiServers } from '../lib/uiservers';
 import { UI_SERVER_EXAMPLE } from './UiServerDialog';
+import { LangSwitch } from './LangSwitch';
+import { errMsg, t } from '../lib/i18n';
 
 const SERVER_KEY = 'jellyshell.server';
 
@@ -32,7 +34,7 @@ export function ServerSetup() {
   const [page, setPage] = useState('');
   const canPage = uiServers.value !== null;
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<{ text: () => string } | null>(null); // read while rendering: follows the language switch below
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,22 +45,22 @@ export function ServerSetup() {
     if (busy) return;
     const v = normalizeServer(addr);
     if (!v) {
-      setErr('Enter your Jellyfin server address.');
+      setErr({ text: () => t('setup.enterServer') });
       return;
     }
     const p = canPage && page.trim() ? normalizePageServer(page) : '';
     if (canPage && page.trim() && !p) {
-      setErr(`Enter a full JellyShell server address, for example ${UI_SERVER_EXAMPLE}, or leave it empty.`);
+      setErr({ text: () => t('setup.enterPage', { example: UI_SERVER_EXAMPLE }) });
       return;
     }
     setBusy(true);
-    setErr('');
+    setErr(null);
     let info;
     try {
       info = await serverInfo(v);
     } catch (e) {
       log('server setup failed', String(e));
-      setErr(`No Jellyfin server answered at ${v.replace(/^https?:\/\//, '')}. Check the address and that the Xbox is on the same network.`);
+      setErr({ text: () => t('setup.noAnswer', { host: v.replace(/^https?:\/\//, '') }) });
       setBusy(false);
       return;
     }
@@ -68,7 +70,7 @@ export function ServerSetup() {
       // Success = the shell navigates to the page server (this page goes away); failure = stay here with the reason.
       const r = await setUiServer('media', p);
       if (!r.ok) {
-        setErr(`JellyShell server: ${r.error || 'not reachable.'} Fix it, or clear the field to use the built-in app.`);
+        setErr({ text: () => t('setup.pageError', { err: r.error ? errMsg(r.error) : t('setup.notReachable') }) });
         setBusy(false);
         return;
       }
@@ -82,34 +84,35 @@ export function ServerSetup() {
         <h1>
           Jelly<span>Shell</span>
         </h1>
-        <p class="login-tag">Your Jellyfin library, made for the couch.</p>
+        <p class="login-tag">{t('login.tag')}</p>
       </div>
       <div class="login-panel srv-setup" ref={panel} data-scope>
         <h2>
-          <Icon name="server" /> Server address
+          <Icon name="server" /> {t('setup.title')}
         </h2>
-        <p class="srv-setup-hint">Where your Jellyfin server lives, for example http://192.168.1.10:8096.</p>
-        <TextField label="Server" value={addr} onInput={setAddr} type="url" inputMode="url" enterKeyHint="go" placeholder="http://192.168.1.10:8096" onEnter={connect} />
+        <p class="srv-setup-hint">{t('setup.hint')}</p>
+        <TextField label={t('login.server')} value={addr} onInput={setAddr} type="url" inputMode="url" enterKeyHint="go" placeholder="http://192.168.1.10:8096" onEnter={connect} />
         {canPage && (
           <>
-            <p class="srv-setup-opt">JellyShell server (optional, for Requests/Downloads/subtitles)</p>
+            <p class="srv-setup-opt">{t('setup.pageHint')}</p>
             <TextField label="JellyShell" value={page} onInput={setPage} type="url" inputMode="url" enterKeyHint="go" placeholder={UI_SERVER_EXAMPLE} onEnter={connect} />
           </>
         )}
         {err && (
           <div class="err" role="alert">
-            {err}
+            {err.text()}
           </div>
         )}
         <div class={'btn focusable btn-primary' + (busy ? ' busy' : '')} tabIndex={-1} data-fkey="srv-connect" onClick={connect}>
           {busy ? (
             <>
-              <span class="spinner" /> Connecting…
+              <span class="spinner" /> {t('login.connecting')}
             </>
           ) : (
-            'Connect'
+            t('login.connect')
           )}
         </div>
+        <LangSwitch />
       </div>
     </div>
   );

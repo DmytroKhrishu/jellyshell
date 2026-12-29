@@ -20,6 +20,7 @@ import { log } from '../lib/log';
 import { Img } from './Img';
 import { Icon } from './icons';
 import { SItem, tmdbImg } from '../lib/seerr';
+import { t as tr } from '../lib/i18n';
 import '../styles/creditsshelf.css';
 
 /** Start loading the related titles this long before the shelf is due. */
@@ -143,13 +144,13 @@ export function useCreditsShelf(o: CreditsShelfOpts) {
       <div class={'cshelf' + (visible ? ' on' : '')} aria-hidden={!visible}>
         <div class="cshelf-shade" />
         <div class="cshelf-head">
-          <h2 class="cshelf-title">More Like This</h2>
+          <h2 class="cshelf-title">{tr('detail.moreLikeThis')}</h2>
           <div class="cshelf-hint cs-hint-enter">
-            <Icon name="chevDown" /> Browse
+            <Icon name="chevDown" /> {tr('shelf.browse')}
           </div>
           <div class="cshelf-hint cs-hint-in">
-            <span class="cshelf-key">X</span> Details
-            <span class="cshelf-key cshelf-key-b">B</span> Hide
+            <span class="cshelf-key">X</span> {tr('shelf.details')}
+            <span class="cshelf-key cshelf-key-b">B</span> {tr('shelf.hide')}
           </div>
         </div>
         <div class="row-viewport" data-hscroll data-group="cshelf">
@@ -170,7 +171,7 @@ function ShelfCard({ s, onPick, onDetails }: { s: ShelfItem; onPick: () => void;
   const it = s.item;
   const pct = progressPct(it);
   const played = it.UserData?.Played;
-  const sub = s.note ?? (it.Type === 'Series' ? 'Series' + (it.ProductionYear ? ' · ' + it.ProductionYear : '') : it.ProductionYear ? String(it.ProductionYear) : '');
+  const sub = s.note?.() ?? (it.Type === 'Series' ? tr('kind.series') + (it.ProductionYear ? ' · ' + it.ProductionYear : '') : it.ProductionYear ? String(it.ProductionYear) : '');
   // No data-item: the app-wide card shortcuts (long-press menu, X = play) must not fire inside the player.
   return (
     <div class={'card thumb focusable cs-card' + (s.why === 'collection-next' ? ' cs-next' : '')} tabIndex={-1} data-fkey={'cs-' + s.key} onClick={onPick}
@@ -183,7 +184,7 @@ function ShelfCard({ s, onPick, onDetails }: { s: ShelfItem; onPick: () => void;
           </div>
         )}
         {played && (
-          <div class="badge-check" aria-label="watched">
+          <div class="badge-check" aria-label={tr('card.watched')}>
             <Icon name="check" stroke={3} />
           </div>
         )}
@@ -212,7 +213,7 @@ function TmdbShelfCard({ s, t, onPick }: { s: ShelfItem; t: SItem; onPick: () =>
       </div>
       <div class="card-text">
         <div class="card-title">{title}</div>
-        {s.note && <div class="card-sub">{s.note}</div>}
+        {s.note && <div class="card-sub">{s.note()}</div>}
       </div>
     </div>
   );

@@ -2,7 +2,8 @@
 // pages, browser/Android back gesture -> app back, swipe on the Home hero (tap outside a sheet = close is app-wide: lib/backdrop.ts).
 // Everything here is additive: TV and desktop never render it.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { TABS, tab, stack, switchTab, top, pop, visibleTabs } from '../lib/router';
+import { TABS, tab, stack, switchTab, top, pop, visibleTabs, tabLabel } from '../lib/router';
+import { t as tr } from '../lib/i18n';
 import { uiMode } from '../lib/mode';
 import { dispatch, pushHandler } from '../lib/input';
 import { restoreIn } from '../lib/focus';
@@ -54,22 +55,22 @@ export function MobileChrome() {
   return (
     <>
       {depth > 0 && !onPlayer && (
-        <button class="m-back" aria-label="Back" onClick={() => dispatch('back', 'key')}>
+        <button class="m-back" aria-label={tr('common.back')} onClick={() => dispatch('back', 'key')}>
           <Icon name="chevLeft" stroke={2.4} />
         </button>
       )}
       {!onPlayer && (
-        <nav class="m-tabbar" aria-label="Sections">
+        <nav class="m-tabbar" aria-label={tr('tab.sections')}>
           {barTabs().map((t) => (
             <button key={t.id} class={'m-tab' + (t.id === cur && !more ? ' on' : '')} onClick={() => go(t.id)} aria-current={t.id === cur ? 'page' : undefined}>
               <TabIcon id={t.id} />
-              <span>{t.label}</span>
+              <span>{tabLabel(t)}</span>
             </button>
           ))}
           {moreTabs().length > 0 && (
             <button class={'m-tab' + (inMore || more ? ' on' : '')} onClick={() => setMore((v) => !v)} aria-expanded={more}>
               <TabIcon id="more" />
-              <span>{inMore && !more ? TABS.find((t) => t.id === cur)?.label : 'More'}</span>
+              <span>{inMore && !more ? tabLabel(TABS.find((t) => t.id === cur)!) : tr('tab.more')}</span>
             </button>
           )}
         </nav>
@@ -81,7 +82,7 @@ export function MobileChrome() {
             {moreTabs().map((t) => (
               <button key={t.id} class={'m-sheet-row' + (t.id === cur ? ' on' : '')} role="menuitem" onClick={() => (setMore(false), go(t.id))}>
                 <TabIcon id={t.id} />
-                <span>{t.label}</span>
+                <span>{tabLabel(t)}</span>
                 <i class="m-chev"><Icon name="chevRight" /></i>
               </button>
             ))}

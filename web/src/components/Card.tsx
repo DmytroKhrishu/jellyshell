@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { Icon } from './icons';
 import { Img } from './Img';
 import { registerItem } from '../lib/actions';
+import { t } from '../lib/i18n';
 import { Item, posterUrl, thumbUrl, progressPct, episodeLabel } from '../lib/jellyfin';
 
 export type CardKind = 'poster' | 'thumb';
@@ -50,7 +51,7 @@ export function Card({ item, kind, fkey, onSelect, onFocus, autofocus, title: ti
             <i style={{ transform: `scaleX(${pct / 100})` }} />
           </div>
         )}
-        {played && <div class="badge-check" aria-label="watched"><Icon name="check" stroke={3} /></div>}
+        {played && <div class="badge-check" aria-label={t('card.watched')}><Icon name="check" stroke={3} /></div>}
         {!played && !!unplayed && item.Type === 'Series' && <div class="badge-count">{unplayed}</div>}
       </div>
       <div class="card-text">

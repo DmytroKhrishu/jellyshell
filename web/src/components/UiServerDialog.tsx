@@ -10,6 +10,7 @@ import { focusEl, focusFirst } from '../lib/focus';
 import { pushHandler } from '../lib/input';
 import { normalizePageServer, setUiServer, shortUrl, uiServers, UiSide } from '../lib/uiservers';
 import { showToast } from './Dialog';
+import { errMsg, t } from '../lib/i18n';
 import '../styles/uiservers.css';
 
 const editing = signal<{ side: UiSide; invoker: HTMLElement | null } | null>(null);
@@ -31,8 +32,8 @@ export function uiServerLabel(side: UiSide) {
   const u = uiServers.value;
   if (!u) return '';
   if (u[side]) return shortUrl(u[side]!);
-  if (u.defaults[side]) return 'Default · ' + shortUrl(u.defaults[side]!);
-  return side === 'media' ? 'Not set · built-in app' : 'Not set';
+  if (u.defaults[side]) return t('uis.default', { url: shortUrl(u.defaults[side]!) });
+  return side === 'media' ? t('uis.notSetBuiltIn') : t('uis.notSet');
 }
 
 export function UiServerDialog() {
@@ -65,7 +66,7 @@ function Editor({ side }: { side: UiSide }) {
     if (url !== null) {
       v = normalizePageServer(url);
       if (!v) {
-        setErr(`Enter a full address, for example ${UI_SERVER_EXAMPLE}`);
+        setErr(t('uis.enterFull', { example: UI_SERVER_EXAMPLE }));
         return;
       }
     }
@@ -74,14 +75,14 @@ function Editor({ side }: { side: UiSide }) {
     const r = await setUiServer(side, v);
     setBusy('');
     if (!r.ok) {
-      setErr(r.error || 'The app could not use that address.');
+      setErr(r.error ? errMsg(r.error) : t('uis.badAddress'));
       return;
     }
     close();
-    showToast(v ? `JellyShell server set to ${shortUrl(v)}` : 'JellyShell server cleared', 3000);
+    showToast(v ? t('uis.set', { url: shortUrl(v) }) : t('uis.cleared'), 3000);
   }
 
-  const title = side === 'media' ? 'JellyShell server' : 'Dash server';
+  const title = side === 'media' ? t('set.jsServer') : t('set.dashServer');
   return (
     <div class="uis-wrap" data-backdrop>
       <div class="uis login-panel" data-scope ref={ref}>
@@ -90,17 +91,17 @@ function Editor({ side }: { side: UiSide }) {
         </h2>
         <p class="uis-hint">
           {side === 'media'
-            ? 'The JellyShell page server adds Requests, Downloads and subtitle tools. Without one the app uses its built-in UI.'
-            : 'Address of the Dash page server (optional TV dashboard).'}{' '}
-          Example: {UI_SERVER_EXAMPLE}
+            ? t('uis.mediaHint')
+            : t('uis.dashHint')}{' '}
+          {t('uis.example', { url: UI_SERVER_EXAMPLE })}
           {def && (
             <>
               <br />
-              Built-in default: {shortUrl(def)}
+              {t('uis.builtIn', { url: shortUrl(def) })}
             </>
           )}
         </p>
-        <TextField label="Address" value={addr} onInput={setAddr} type="url" inputMode="url" enterKeyHint="go" placeholder={UI_SERVER_EXAMPLE} onEnter={() => save(addr)} autofocus />
+        <TextField label={t('uis.address')} value={addr} onInput={setAddr} type="url" inputMode="url" enterKeyHint="go" placeholder={UI_SERVER_EXAMPLE} onEnter={() => save(addr)} autofocus />
         {err && (
           <div class="err" role="alert">
             {err}
@@ -110,17 +111,17 @@ function Editor({ side }: { side: UiSide }) {
           <div class={'btn focusable btn-primary' + (busy === 'save' ? ' busy' : '')} tabIndex={-1} data-fkey="uis-save" onClick={() => save(addr)}>
             {busy === 'save' ? (
               <>
-                <span class="spinner" /> Checking…
+                <span class="spinner" /> {t('uis.checking')}
               </>
             ) : (
               <>
-                <Icon name="check" /> Save
+                <Icon name="check" /> {t('uis.save')}
               </>
             )}
           </div>
           {cur?.[side] && (
             <div class={'btn focusable' + (busy === 'clear' ? ' busy' : '')} tabIndex={-1} data-fkey="uis-clear" onClick={() => save(null)}>
-              {busy === 'clear' ? <span class="spinner" /> : <Icon name="trash" />} {def ? 'Use default' : 'Clear'}
+              {busy === 'clear' ? <span class="spinner" /> : <Icon name="trash" />} {def ? t('uis.useDefault') : t('uis.clear')}
             </div>
           )}
         </div>

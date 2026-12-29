@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import { log } from './log';
 import { invalidate } from './datasync';
 import { BUNDLED_DEFAULT_SERVER, bundledAtBoot } from './uisource';
+import { t } from './i18n';
 
 export const VERSION = '0.2.0';
 // Same host the page was served from (LAN IP on the Xbox, tailnet IP / MagicDNS name on a laptop), Jellyfin port.
@@ -369,10 +370,16 @@ export function logoUrl(it: Item, w = 800) {
 
 // ---------- formatting ----------
 export const TICKS_PER_MS = 10_000;
+/** Whole minutes as "1h 42m" / "42m" ("1 год 42 хв"). */
+export function fmtHm(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? (m ? t('unit.hm', { h, m }) : t('unit.h', { h })) : t('unit.m', { m });
+}
 export function fmtRuntime(ticks?: number) {
   if (!ticks) return '';
   const m = Math.round(ticks / TICKS_PER_MS / 60000);
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+  return fmtHm(m);
 }
 export function fmtClock(ms: number) {
   if (!isFinite(ms) || ms < 0) ms = 0;
@@ -386,7 +393,7 @@ export function episodeLabel(it: Item) {
   if (it.Type !== 'Episode') return '';
   const s = it.ParentIndexNumber ?? 0;
   const e = it.IndexNumber ?? 0;
-  return `S${s}:E${e}`;
+  return t('ep.label', { s, e });
 }
 export function progressPct(it: Item) {
   const p = it.UserData?.PlayedPercentage;

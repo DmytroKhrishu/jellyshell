@@ -7,9 +7,10 @@ import { Item, MediaStream, episodes, episodeLabel } from '../lib/jellyfin';
 import { audioLabel, subLabel } from '../lib/media';
 import { nowPlaying, playerChanged, remoteLive, PlayerOp, PlayerState } from '../lib/remote';
 import { audioBoost, BOOST_STEPS, boostAck, boostAvailable, boostLabel, setBoost } from '../lib/audioboost';
-import { picture, BRIGHTNESS, CONTRAST } from '../lib/picture';
+import { picture, BRIGHTNESS, CONTRAST, stepLabels } from '../lib/picture';
 import { fmtOffset } from '../lib/subs';
 import { log } from '../lib/log';
+import { errText, lang, t } from '../lib/i18n';
 
 export interface RemotePlayerProps {
   it: Item | null;
@@ -90,7 +91,7 @@ export function useRemotePlayer(p: RemotePlayerProps) {
       audio: c.audios.slice(0, 40).map((a) => ({ i: a.Index, label: cut(audioLabel(a), 80) })),
       a: c.audioIndex,
       // Same rows as the TV's Audio & Subtitles dialog (Off is the phone's own first row).
-      subs: c.subs.slice(0, 60).map((x) => ({ i: x.Index, label: cut(subLabel(x), 80), note: x.IsTextSubtitleStream ? (x.IsExternal ? 'External' : undefined) : 'burn-in' })),
+      subs: c.subs.slice(0, 60).map((x) => ({ i: x.Index, label: cut(subLabel(x), 80), note: x.IsTextSubtitleStream ? (x.IsExternal ? t('track.external') : undefined) : t('track.burnIn') })),
       s: c.subIndex,
       subOff: textSubOn ? c.subOff : null,
       boost: {
@@ -98,9 +99,9 @@ export function useRemotePlayer(p: RemotePlayerProps) {
         db: audioBoost.value.db,
         night: audioBoost.value.night,
         steps: BOOST_STEPS,
-        note: ack && !ack.applied ? cut(ack.reason ?? 'not applied', 60) : undefined,
+        note: ack && !ack.applied ? cut(ack.reason ? errText(ack.reason) : t('pl.boostNotApplied'), 60) : undefined,
       },
-      pic: c.pictureOk && pic ? { b: pic.brightness, c: pic.contrast, bs: BRIGHTNESS, cs: CONTRAST } : null,
+      pic: c.pictureOk && pic ? { b: pic.brightness, c: pic.contrast, bs: stepLabels(BRIGHTNESS), cs: stepLabels(CONTRAST) } : null,
       next: c.next ? { id: c.next.Id, label: cut(c.next.Type === 'Episode' ? `${episodeLabel(c.next)} · ${c.next.Name}` : c.next.Name, 100) } : null,
       seg: c.seg,
       eps: list
@@ -126,7 +127,7 @@ export function useRemotePlayer(p: RemotePlayerProps) {
         return;
       case 'skip':
         c.seekTo(c.pos() + o.ms);
-        c.flash((o.ms > 0 ? '+' : '−') + Math.round(Math.abs(o.ms) / 1000) + ' s', 700);
+        c.flash(t(o.ms > 0 ? 'pl.plusSec' : 'pl.minusSec', { n: Math.round(Math.abs(o.ms) / 1000) }), 700);
         return;
       case 'next':
         if (c.next) c.playNext(c.next);
@@ -146,23 +147,23 @@ export function useRemotePlayer(p: RemotePlayerProps) {
         const s = c.subs.find((x) => x.Index === o.i);
         if (o.i >= 0 && !s) return;
         c.setSub(o.i);
-        c.flash(s ? subLabel(s) + ' · on' : 'Subtitles off', 1500);
+        c.flash(s ? t('pl.trackOn', { track: subLabel(s) }) : t('pl.subsOff'), 1500);
         return;
       }
       case 'subOff': {
         const v = c.nudge(o.d);
-        if (v !== undefined) c.flash('Subtitle timing ' + fmtOffset(v), 1200);
+        if (v !== undefined) c.flash(t('sync.flash', { offset: fmtOffset(v) }), 1200);
         return;
       }
       case 'boost':
         if (!boostAvailable() || !BOOST_STEPS.includes(o.db)) return;
         setBoost({ db: o.db });
-        c.flash('Audio boost ' + boostLabel(audioBoost.value.db));
+        c.flash(t('pl.boostFlash', { level: boostLabel(audioBoost.value.db) }));
         return;
       case 'night':
         if (!boostAvailable()) return;
         setBoost({ night: o.on });
-        c.flash('Night mode ' + (audioBoost.value.night ? 'on' : 'off'));
+        c.flash(audioBoost.value.night ? t('pl.nightOn') : t('pl.nightOff'));
         return;
       case 'pic': {
         if (!c.pictureOk || !picture.value) return;
@@ -188,7 +189,7 @@ export function useRemotePlayer(p: RemotePlayerProps) {
   // Post on discrete changes (pause, tracks, boost, picture, next, segment, episodes); position rides the 5 s tick in
   // lib/remote.ts, plus a post when it jumps (a seek on the TV) so the phone doesn't interpolate from a stale point.
   const sig = [p.paused, p.buffering, Math.round(p.dur / 1000), p.audioIndex, p.subIndex, p.subOff, p.pictureOk, p.next?.Id, p.seg, eps?.length,
-    audioBoost.value.db, audioBoost.value.night, boostAck.value?.applied, picture.value?.brightness, picture.value?.contrast, p.audios.length, p.subs.length].join('|');
+    audioBoost.value.db, audioBoost.value.night, boostAck.value?.applied, picture.value?.brightness, picture.value?.contrast, p.audios.length, p.subs.length, lang.value].join('|');
   useEffect(() => {
     if (it) playerChanged();
   }, [sig]);

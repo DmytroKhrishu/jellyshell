@@ -6,11 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Item, episodeLabel } from '../lib/jellyfin';
 import { pushHandler } from '../lib/input';
 import { current, focusEl, focusFirst, move, page } from '../lib/focus';
-import { Candidate, SearchResult, searchSubs, downloadSub, lang2Name, LANG3TO2, fmtMin } from '../lib/subs';
+import { Candidate, SearchResult, searchSubs, downloadSub, lang2InText, lang2Name, LANG3TO2, fmtMin } from '../lib/subs';
 import { settings } from '../lib/settings';
 import { trackPref } from '../lib/trackmem';
 import { showToast } from './Dialog';
 import { log } from '../lib/log';
+import { errMsg, errText, t } from '../lib/i18n';
 import '../styles/subs.css';
 
 export interface FinderReq {
@@ -73,7 +74,7 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
       .catch((e) => {
         if (c.signal.aborted) return;
         log('subs search failed', String(e?.message ?? e));
-        setErr(String(e?.message ?? e));
+        setErr(errMsg(e));
       })
       .finally(() => window.clearInterval(tick));
   };
@@ -108,13 +109,13 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
     try {
       const r = await downloadSub(it.Id, c);
       log('subs downloaded', { item: it.Name, file: r.fileName, index: r.jellyfinIndex });
-      showToast(r.replacedExisting ? 'Subtitles replaced' : 'Subtitles downloaded', 2500);
+      showToast(r.replacedExisting ? t('sf.replaced') : t('sf.downloaded'), 2500);
       finder.value = null;
       req.onDownloaded(r.jellyfinIndex, r.fileName);
       requestAnimationFrame(() => invoker?.isConnected && focusEl(invoker));
     } catch (e: any) {
       log('subs download failed', String(e?.message ?? e));
-      showToast('Download failed: ' + String(e?.message ?? e), 4000);
+      showToast(t('sf.downloadFailed', { err: errText(e) }), 4000);
       setBusy(null);
     }
   };
@@ -164,12 +165,12 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
     <div class="sf-wrap" data-backdrop>
       <aside class="sf" data-scope ref={ref}>
         <div class="sf-head">
-          <div class="sf-title">Find subtitles</div>
+          <div class="sf-title">{t('sf.title')}</div>
           <div class="sf-item-name">{head}</div>
           {f && (
             <div class="sf-file">
-              Your file
-              {[f.sourceLabel, f.group, f.resolution, f.runtimeSeconds ? fmtMin(f.runtimeSeconds) : null, f.fps ? `${f.fps} fps` : null].filter(Boolean).map((x) => (
+              {t('sf.yourFile')}
+              {[f.sourceLabel, f.group, f.resolution, f.runtimeSeconds ? fmtMin(f.runtimeSeconds) : null, f.fps ? t('unit.fps', { n: f.fps }) : null].filter(Boolean).map((x) => (
                 <span class="sf-tag" key={x!}>{x}</span>
               ))}
             </div>
@@ -178,7 +179,7 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
             <div class="sf-warn">
               {(() => {
                 const c = res.current!.find((x) => x.cut?.likelyOtherCut)!.cut!;
-                return `Current subtitles run to ${fmtMin(c.subtitleEndSeconds)} but this video is ${fmtMin(c.videoSeconds)}: they were made for a different cut. Pick a release with the same runtime.`;
+                return t('sf.otherCut', { subs: fmtMin(c.subtitleEndSeconds), video: fmtMin(c.videoSeconds) });
               })()}
             </div>
           )}
@@ -196,27 +197,29 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
         {!res && !err && (
           <div class="sf-state">
             <div class="spinner" />
-            <div class="sf-state-main">Searching subtitle providers…</div>
-            <div class="sf-state-sub">{elapsed > 0 ? `${elapsed} s · ` : ''}This can take up to a minute. B to cancel.</div>
+            <div class="sf-state-main">{t('sf.searching')}</div>
+            <div class="sf-state-sub">{elapsed > 0 ? t('sf.elapsed', { n: elapsed }) : ''}
+              {t('sf.wait')}</div>
           </div>
         )}
         {err && (
           <div class="sf-state">
-            <div class="sf-state-main">Search failed</div>
+            <div class="sf-state-main">{t('sf.failed')}</div>
             <div class="sf-state-sub">{err}</div>
             <div class="btn focusable" tabIndex={-1} data-autofocus onClick={run} style={{ marginTop: '1.2rem' }}>
-              Try again
+              {t('sf.tryAgain')}
             </div>
           </div>
         )}
         {res && list.length === 0 && (
           <div class="sf-state">
-            <div class="sf-state-main">No {lang2Name(lang)} subtitles found</div>
+            <div class="sf-state-main">{t('sf.none', { lang: lang2InText(lang) })}</div>
             <div class="sf-state-sub">
-              {other > 0 ? `${other} in other languages. ` : ''}Bazarr searched its enabled providers in {res.seconds} s.
+              {other > 0 ? t('sf.inOther', { n: other }) : ''}
+              {t('sf.searched', { s: res.seconds })}
             </div>
             <div class="btn focusable" tabIndex={-1} data-autofocus onClick={run} style={{ marginTop: '1.2rem' }}>
-              Search again
+              {t('sf.searchAgain')}
             </div>
           </div>
         )}
@@ -225,7 +228,7 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
             <div class="vtrack">
               {list.map((c, i) => {
                 const key = c.provider + ':' + i;
-                const name = c.releases.find((r) => !/^[^.\-]+ \(\d{4}\) S\d+E\d+$/i.test(r)) ?? c.releases[0] ?? 'Unnamed release';
+                const name = c.releases.find((r) => !/^[^.\-]+ \(\d{4}\) S\d+E\d+$/i.test(r)) ?? c.releases[0] ?? t('sf.unnamed');
                 const more = c.releases.filter((r) => r !== name).length;
                 return (
                   <div
@@ -241,16 +244,16 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
                     </div>
                     <div class="sf-row2">
                       <span class="sf-prov">{c.provider}</span>
-                      {c.fps && <span class={'sf-badge' + (f?.fps && Math.abs(c.fps - f.fps) > 0.05 ? ' dim' : '')}>{c.fps} fps</span>}
-                      {c.groupMatch && <span class="sf-badge good">Same release group</span>}
-                      {c.sourceMatch && <span class="sf-badge good">Same source</span>}
-                      {c.hi && <span class="sf-badge">HI</span>}
-                      {c.forced && <span class="sf-badge">Forced</span>}
-                      {c.replaces && <span class="sf-badge dim">Replaces current</span>}
-                      {confirm === key && <span class="sf-confirm">Replaces the current file. Press A again to confirm</span>}
+                      {c.fps && <span class={'sf-badge' + (f?.fps && Math.abs(c.fps - f.fps) > 0.05 ? ' dim' : '')}>{t('unit.fps', { n: c.fps })}</span>}
+                      {c.groupMatch && <span class="sf-badge good">{t('sf.sameGroup')}</span>}
+                      {c.sourceMatch && <span class="sf-badge good">{t('sf.sameSource')}</span>}
+                      {c.hi && <span class="sf-badge">{t('sf.hi')}</span>}
+                      {c.forced && <span class="sf-badge">{t('sf.forced')}</span>}
+                      {c.replaces && <span class="sf-badge dim">{t('sf.replaces')}</span>}
+                      {confirm === key && <span class="sf-confirm">{t('sf.confirm')}</span>}
                       {busy === key && (
                         <span class="sf-dl">
-                          <span class="spinner" /> Downloading…
+                          <span class="spinner" /> {t('sf.downloading')}
                         </span>
                       )}
                     </div>
@@ -260,7 +263,9 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
             </div>
           </div>
         )}
-        <div class="sf-foot">A download · B {res || err ? 'close' : 'cancel'}{langs.length > 1 ? ' · LB/RB language' : ''} · LT/RT page</div>
+        <div class="sf-foot">
+          {[t('sf.footDownload'), res || err ? t('sf.footClose') : t('sf.footCancel'), langs.length > 1 ? t('sf.footLang') : '', t('sf.footPage')].filter(Boolean).join(' · ')}
+        </div>
       </aside>
     </div>
   );

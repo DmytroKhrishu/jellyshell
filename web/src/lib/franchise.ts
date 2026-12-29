@@ -21,7 +21,7 @@ export function franchise(type: 'movie' | 'tv', id: number): Promise<SItem[]> {
   let p = cache.get(k);
   if (!p) {
     p = call<{ results: SItem[] }>(`/api/seerr/franchise?type=${type}&id=${id}`).then(
-      (r) => r.results ?? [],
+      (r) => (r.results ?? []).map((x) => ({ ...x, enTitle: true })), // built by the page server, in English
       (e) => (log('franchise failed', k, String(e?.message ?? e)), cache.delete(k), []),
     );
     if (cache.size > 200) cache.clear();

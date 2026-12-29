@@ -11,6 +11,7 @@ import { current, focusEl } from './focus';
 import { playerActive, switchTab, tab } from './router';
 import { log } from './log';
 import { isNative } from './bridge';
+import { lang, t } from './i18n';
 
 const HOST_KEY = 'jellyshell.remoteHost';
 const ACTIONS = new Set<Action>(['up', 'down', 'left', 'right', 'select', 'back', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'menu', 'view']);
@@ -201,7 +202,7 @@ async function run(c: any) {
     remoteEvent.value = { kind: c.sys, name: c.name, at: Date.now() };
     log('remote:', c.sys, c.name ?? '');
     void refreshRemotes().catch(() => {});
-    if (c.sys === 'paired') import('../components/Dialog').then((d) => d.showToast(`Phone remote connected${c.name ? ': ' + c.name : ''}`, 3000));
+    if (c.sys === 'paired') import('../components/Dialog').then((d) => d.showToast(c.name ? t('pair.toastName', { name: c.name }) : t('pair.toast'), 3000));
     return;
   }
   if (ACTIONS.has(c.a)) return injectPress(c.a, c.t === 'down' || c.t === 'up' ? c.t : 'tap');
@@ -249,9 +250,10 @@ let stateTimer = 0;
 let lastState = '';
 function snapshot() {
   const el = textTarget();
-  const label = el ? el.getAttribute('aria-label') || el.closest('.field')?.querySelector('label')?.textContent || el.placeholder || 'Text' : '';
+  const label = el ? el.getAttribute('aria-label') || el.closest('.field')?.querySelector('label')?.textContent || el.placeholder || t('pair.textField') : '';
   const np = nowPlaying.value;
   return {
+    lang: lang.value, // the phone page follows this screen's language
     text: el ? { label: label.trim().slice(0, 60), value: el.type === 'password' ? '' : el.value.slice(0, 500), secret: el.type === 'password' } : null,
     player: np ? np.state() : null,
   };
@@ -274,6 +276,7 @@ document.addEventListener('focusin', pushState);
 document.addEventListener('focusout', pushState);
 document.addEventListener('input', pushState);
 nowPlaying.subscribe(pushState);
+lang.subscribe(pushState);
 // Coarse position tick while playing (the phone interpolates in between).
 window.setInterval(() => {
   const np = nowPlaying.value;

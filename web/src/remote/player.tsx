@@ -5,6 +5,8 @@ import type { PlayerOp, PlayerState } from '../lib/remote';
 import { Icon, IconName } from '../components/icons';
 import { send, tvAt } from './api';
 import { lockNote, lockOn, lockSupported, startLock, stopLock } from './lockscreen';
+import { t } from './i18n';
+import { num } from '../lib/i18n/core';
 import './player.css';
 
 const cmd = (o: PlayerOp) => ((navigator as any).vibrate?.(8), send({ player: o }));
@@ -16,15 +18,15 @@ function clock(ms: number) {
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
-const boostText = (db: number) => (db > 0 ? `+${db} dB` : 'Off');
+const boostText = (db: number) => (db > 0 ? t('np.db', { n: db }) : t('off'));
 
 /** Position now, interpolated from the last TV report (the TV posts on changes plus every ~5 s). */
 function usePos(p: PlayerState) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (p.paused || p.buffering) return;
-    const t = window.setInterval(() => tick((n) => n + 1), 500);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => tick((n) => n + 1), 500);
+    return () => window.clearInterval(timer);
   }, [p.paused, p.buffering]);
   return Math.min(p.dur || Infinity, p.pos + (p.paused || p.buffering ? 0 : performance.now() - tvAt.value));
 }
@@ -100,26 +102,26 @@ function SheetView({ which, p, onClose }: { which: Exclude<Sheet, null>; p: Play
   let title = '';
   let body: preact.ComponentChildren = null;
   if (which === 'audio') {
-    title = 'Audio';
+    title = t('np.audio');
     body = p.audio.map((a) => row(a.i, a.label, a.i === p.a, () => cmd({ op: 'audio', i: a.i })));
   } else if (which === 'subs') {
-    title = 'Subtitles';
+    title = t('np.subs');
     body = [
-      row('off', 'Off', p.s < 0, () => cmd({ op: 'sub', i: -1 })),
+      row('off', t('np.subsOff'), p.s < 0, () => cmd({ op: 'sub', i: -1 })),
       ...p.subs.map((x) => row(x.i, x.label, x.i === p.s, () => cmd({ op: 'sub', i: x.i }), x.note)),
     ];
   } else if (which === 'eps') {
-    title = 'Episodes';
-    body = (p.eps ?? []).map((e) => row(e.id, `${e.label} · ${e.name}`, !!e.now, () => (e.now ? undefined : (cmd({ op: 'ep', id: e.id }), onClose())), e.played ? 'Watched' : undefined));
+    title = t('np.eps');
+    body = (p.eps ?? []).map((e) => row(e.id, `${e.label} · ${e.name}`, !!e.now, () => (e.now ? undefined : (cmd({ op: 'ep', id: e.id }), onClose())), e.played ? t('np.watched') : undefined));
   } else if (which === 'pic' && p.pic) {
-    title = 'Picture (HDR brightness)';
+    title = t('np.pictureTitle');
     const pic = p.pic;
     body = [
-      <div key="bh" class="np-sub-head">Brightness</div>,
+      <div key="bh" class="np-sub-head">{t('np.brightness')}</div>,
       ...pic.bs.map(([v, l]) => row('b' + v, l, Math.abs(v - pic.b) < 0.01, () => cmd({ op: 'pic', b: v }))),
-      <div key="ch" class="np-sub-head">Contrast</div>,
+      <div key="ch" class="np-sub-head">{t('np.contrast')}</div>,
       ...pic.cs.map(([v, l]) => row('c' + v, l, Math.abs(v - pic.c) < 0.001, () => cmd({ op: 'pic', c: v }))),
-      <div key="n" class="np-note">Changing it restarts the stream on the TV for a moment.</div>,
+      <div key="n" class="np-note">{t('np.pictureNote')}</div>,
     ];
   }
   return (
@@ -128,7 +130,7 @@ function SheetView({ which, p, onClose }: { which: Exclude<Sheet, null>; p: Play
         <div class="np-sheet-bar">
           <span class="menu-title">{title}</span>
           <button class="kb-done" onClick={onClose}>
-            Done
+            {t('done')}
           </button>
         </div>
         <div class="np-list scroll" ref={list}>
@@ -136,14 +138,14 @@ function SheetView({ which, p, onClose }: { which: Exclude<Sheet, null>; p: Play
         </div>
         {which === 'subs' && p.subOff !== null && (
           <div class="np-offset">
-            <span>Timing {p.subOff === 0 ? '0.0 s' : (p.subOff > 0 ? '+' : '−') + (Math.abs(p.subOff) / 1000).toFixed(1) + ' s'}</span>
-            <button aria-label="Show earlier" onClick={() => cmd({ op: 'subOff', d: -500 })}>
+            <span>{t('np.timing', { offset: (p.subOff === 0 ? '' : p.subOff > 0 ? '+' : '−') + t('np.sec', { n: num(Math.abs(p.subOff) / 1000, 1) }) })}</span>
+            <button aria-label={t('np.earlier')} onClick={() => cmd({ op: 'subOff', d: -500 })}>
               <Icon name="minus" />
             </button>
-            <button aria-label="Show later" onClick={() => cmd({ op: 'subOff', d: 500 })}>
+            <button aria-label={t('np.later')} onClick={() => cmd({ op: 'subOff', d: 500 })}>
               <Icon name="plus" />
             </button>
-            <button aria-label="Reset timing" onClick={() => cmd({ op: 'subOff', d: 0 })}>
+            <button aria-label={t('np.reset')} onClick={() => cmd({ op: 'subOff', d: 0 })}>
               <Icon name="undo" />
             </button>
           </div>
@@ -157,7 +159,7 @@ export function PlayerPanel({ p }: { p: PlayerState }) {
   const pos = usePos(p);
   const [sheet, setSheet] = useState<Sheet>(null);
   const audioCur = p.audio.find((a) => a.i === p.a)?.label ?? '—';
-  const subCur = p.s < 0 ? 'Off' : p.subs.find((x) => x.i === p.s)?.label ?? 'On';
+  const subCur = p.s < 0 ? t('np.subsOff') : p.subs.find((x) => x.i === p.s)?.label ?? t('on');
   const step = Math.round(p.skipMs / 1000);
   const steps = p.boost.steps.length ? p.boost.steps : [0];
   return (
@@ -168,14 +170,14 @@ export function PlayerPanel({ p }: { p: PlayerState }) {
       </div>
       <Seek p={p} pos={pos} />
       <div class="np-transport">
-        <button class="np-t" aria-label={`Back ${step} seconds`} onClick={() => cmd({ op: 'skip', ms: -p.skipMs })}>
+        <button class="np-t" aria-label={t('np.back', { n: step })} onClick={() => cmd({ op: 'skip', ms: -p.skipMs })}>
           <Icon name="skipBack" />
           <small>{step}</small>
         </button>
-        <button class="np-t main" aria-label={p.paused ? 'Play' : 'Pause'} onClick={() => cmd({ op: 'pp' })}>
+        <button class="np-t main" aria-label={p.paused ? t('np.play') : t('np.pause')} onClick={() => cmd({ op: 'pp' })}>
           {p.buffering ? <Icon name="busy" class="spin" /> : <Icon name={p.paused ? 'play' : 'pause'} fill />}
         </button>
-        <button class="np-t" aria-label={`Forward ${step} seconds`} onClick={() => cmd({ op: 'skip', ms: p.skipMs })}>
+        <button class="np-t" aria-label={t('np.fwd', { n: step })} onClick={() => cmd({ op: 'skip', ms: p.skipMs })}>
           <Icon name="skipFwd" />
           <small>{step}</small>
         </button>
@@ -183,36 +185,36 @@ export function PlayerPanel({ p }: { p: PlayerState }) {
       <div class="np-actions">
         {p.seg && (
           <button class="np-pill" onClick={() => cmd({ op: 'skipSeg' })}>
-            Skip {p.seg} <Icon name="chevRight" />
+            {t(`skip.${p.seg as 'Intro' | 'Recap' | 'Preview'}`)} <Icon name="chevRight" />
           </button>
         )}
         {p.next && (
           <button class="np-pill" onClick={() => cmd({ op: 'next' })}>
-            <Icon name="next" /> <span class="np-pill-text">Next: {p.next.label}</span>
+            <Icon name="next" /> <span class="np-pill-text">{t('np.next', { label: p.next.label })}</span>
           </button>
         )}
       </div>
       <div class="np-tiles">
-        <Tile icon="audio" label="Audio" value={audioCur} dim={p.audio.length < 2} onTap={() => setSheet('audio')} />
-        <Tile icon="subtitles" label="Subtitles" value={subCur} on={p.s >= 0} onTap={() => setSheet('subs')} />
+        <Tile icon="audio" label={t('np.audio')} value={audioCur} dim={p.audio.length < 2} onTap={() => setSheet('audio')} />
+        <Tile icon="subtitles" label={t('np.subs')} value={subCur} on={p.s >= 0} onTap={() => setSheet('subs')} />
         <Tile
           icon="boost"
-          label="Audio boost"
-          value={p.boost.ok ? boostText(p.boost.db) + (p.boost.note ? ' · ' + p.boost.note : '') : 'Not on this TV'}
+          label={t('np.boost')}
+          value={p.boost.ok ? boostText(p.boost.db) + (p.boost.note ? ' · ' + p.boost.note : '') : t('np.noBoost')}
           on={p.boost.ok && p.boost.db > 0}
           dim={!p.boost.ok}
           onTap={() => p.boost.ok && cmd({ op: 'boost', db: steps[(steps.indexOf(p.boost.db) + 1) % steps.length] })}
         />
-        {p.boost.ok && <Tile icon="night" label="Night mode" value={p.boost.night ? 'On' : 'Off'} on={p.boost.night} onTap={() => cmd({ op: 'night', on: !p.boost.night })} />}
-        {p.pic && <Tile icon="brightness" label="Picture" value={p.pic.bs.find((b) => Math.abs(b[0] - p.pic!.b) < 0.01)?.[1] ?? 'Custom'} onTap={() => setSheet('pic')} />}
-        {p.eps && p.eps.length > 1 && <Tile icon="episodes" label="Episodes" value={`${p.eps.length} in this season`} onTap={() => setSheet('eps')} />}
+        {p.boost.ok && <Tile icon="night" label={t('np.night')} value={p.boost.night ? t('on') : t('off')} on={p.boost.night} onTap={() => cmd({ op: 'night', on: !p.boost.night })} />}
+        {p.pic && <Tile icon="brightness" label={t('np.picture')} value={p.pic.bs.find((b) => Math.abs(b[0] - p.pic!.b) < 0.01)?.[1] ?? t('np.custom')} onTap={() => setSheet('pic')} />}
+        {p.eps && p.eps.length > 1 && <Tile icon="episodes" label={t('np.eps')} value={t('np.epsN', { n: p.eps.length })} onTap={() => setSheet('eps')} />}
       </div>
       {lockSupported && (
         <button class={'np-lock' + (lockOn.value ? ' on' : '')} aria-pressed={lockOn.value} onClick={() => (lockOn.value ? stopLock() : void startLock())}>
           <Icon name="lock" />
           <span class="np-lock-text">
-            <b>Lock screen controls</b>
-            <small>{lockNote.value || (lockOn.value ? 'On: silent audio is playing on this phone' : 'Pause from the lock screen. Plays silent audio here, so your music stops')}</small>
+            <b>{t('lock.title')}</b>
+            <small>{lockNote.value || (lockOn.value ? t('lock.on') : t('lock.off'))}</small>
           </span>
           <span class="np-switch" />
         </button>

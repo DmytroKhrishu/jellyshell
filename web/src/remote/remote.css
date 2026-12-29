@@ -39,6 +39,10 @@ svg.ico { width: 1.15em; height: 1.15em; flex: none; stroke-linecap: round; stro
 .pair-err { color: var(--bad); font-size: 14px; max-width: 300px; }
 .pair-tip { font-size: 13px !important; color: var(--muted) !important; margin-top: 10px !important; }
 
+.pair-langs { display: flex; gap: 8px; margin-top: 10px; }
+.pair-langs button { padding: 8px 14px; border-radius: 999px; background: var(--glass); color: var(--muted); font-size: 13px; font-weight: 600; touch-action: manipulation; }
+.pair-langs button.sel { background: var(--glass-2); color: var(--fg); }
+
 /* ---------------- remote ---------------- */
 .remote {
   height: 100%; display: flex; flex-direction: column; gap: 12px;

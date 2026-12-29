@@ -29,6 +29,9 @@
 .srv-dot.down { background: var(--danger); }
 .srv-dot.checking { animation: pulse 1s ease-in-out infinite alternate; }
 @keyframes pulse { from { opacity: 0.3; } }
+/* interface language, last in the panel (components/LangSwitch.tsx) */
+.login-langs { display: flex; justify-content: center; gap: 0.6rem; }
+.login-langs .pill { font-size: 1.05rem; padding: 0.5rem 1.2rem; }
 .srv-form { flex: 1; display: flex; flex-direction: column; gap: 0.9rem; }
 .srv-form .btn-row button.btn { border: 0; }
 
@@ -233,6 +236,8 @@ html.mode-mobile .set-group > .set-row:first-of-type { border-top-left-radius: 1
 html.mode-mobile .set-group > .set-row:last-child { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
 html.mode-mobile .set-row > span:first-child { min-width: 0; }
 html.mode-mobile .set-row .val { flex: none; max-width: 48%; text-align: right; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.mode-mobile:lang(uk) .set-row { gap: 12px; }
+html.mode-mobile:lang(uk) .set-row .val { white-space: normal; max-width: 40%; }
 html.mode-mobile .set-row .hint { font-size: 12px; line-height: 1.35; }
 html.mode-mobile.touch .set-row:focus { background: rgba(255, 255, 255, 0.07); color: inherit; }
 
@@ -318,6 +323,7 @@ html.mode-mobile .login-tag { font-size: 15px; text-align: center; margin: 6px a
 html.mode-mobile .login-panel { width: 100%; max-width: 460px; margin: 0 auto; padding: 18px; border-radius: 20px; gap: 12px; }
 html.mode-mobile .login-body { min-height: 0; gap: 12px; }
 html.mode-mobile .seg { font-size: 14px; padding: 9px 6px; }
+html.mode-mobile:lang(uk) .seg { flex: 1 1 auto; }
 html.mode-mobile .login-field { height: 50px; }
 html.mode-mobile .login-field label { min-width: 5.6rem; font-size: 11px; }
 html.mode-mobile .login-field:focus-within { background: rgba(255, 255, 255, 0.95); color: #0b0b10; }
@@ -328,6 +334,7 @@ html.mode-mobile .qc-steps { font-size: 14px; }
 html.mode-mobile .qc-wait, html.mode-mobile .err { font-size: 14px; }
 html.mode-mobile .login-server { font-size: 14px; }
 html.mode-mobile .login-server .srv-name small { font-size: 12px; }
+html.mode-mobile .login-langs .pill { font-size: 13px; padding: 8px 14px; }
 html.mode-mobile .srv-form .btn-row { flex-direction: column; align-items: stretch; gap: 8px; }
 html.mode-mobile .srv-form .btn { width: 100%; justify-content: center; }
 @media (orientation: landscape) and (max-height: 500px) {

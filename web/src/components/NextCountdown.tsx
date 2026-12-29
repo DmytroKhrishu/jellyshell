@@ -14,9 +14,11 @@ import { settings } from '../lib/settings';
 import { log } from '../lib/log';
 import { Img } from './Img';
 import { Icon } from './icons';
+import { t as tr } from '../lib/i18n';
 import '../styles/autoskip.css';
 
-export const NEXT_AUTOPLAY: [number, string][] = [[0, 'Off'], [5, '5 s'], [10, '10 s'], [15, '15 s'], [30, '30 s'], [-1, 'End of credits']];
+export const NEXT_AUTOPLAY = [0, 5, 10, 15, 30, -1];
+export const autoplayLabel = (s: number) => (s === 0 ? tr('common.off') : s === -1 ? tr('set.autoplayEnd') : tr('unit.sec', { n: s }));
 export const nextAutoplayMode = () => settings.value.nextAutoplay ?? 5;
 
 export interface CountdownOpts {
@@ -91,7 +93,7 @@ export function NextCard({ next, label, progress, onPlay }: { next: Item; label:
         </div>
         <div class={'btn focusable nc-btn' + (progress !== null ? ' counting' : '')} tabIndex={-1} data-fkey="next-play" onClick={onPlay}>
           {progress !== null && <i class="nc-fill" style={{ transform: `scaleX(${progress})` }} />}
-          <Icon name="play" fill /> Play Next
+          <Icon name="play" fill /> {tr('next.play')}
         </div>
       </div>
     </div>
@@ -100,7 +102,7 @@ export function NextCard({ next, label, progress, onPlay }: { next: Item; label:
 
 /** Card label for the current mode/state. */
 export function nextLabel(cd: { counting: boolean; leftMs: number }, untilEndMs: number) {
-  if (cd.counting) return `Next episode in ${Math.max(1, Math.ceil(cd.leftMs / 1000))}`;
-  if (nextAutoplayMode() === 0) return 'Next episode'; // nothing starts by itself
-  return `Next episode · in ${fmtClock(untilEndMs)}`; // starts when the file ends
+  if (cd.counting) return tr('next.in', { n: Math.max(1, Math.ceil(cd.leftMs / 1000)) });
+  if (nextAutoplayMode() === 0) return tr('next.label'); // nothing starts by itself
+  return tr('next.inClock', { time: fmtClock(untilEndMs) }); // starts when the file ends
 }

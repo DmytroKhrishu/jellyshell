@@ -7,6 +7,7 @@ import { isNative, onNative, send } from './bridge';
 import { showToast } from '../components/Dialog';
 import { markBundled } from './uisource';
 import { log } from './log';
+import { t } from './i18n';
 
 export type Side = 'media' | 'dash';
 
@@ -46,14 +47,14 @@ onNative((m: any) => {
 function sideUnavailable(side: string) {
   if (sideInfo.value && side === 'dash') sideInfo.value = { ...sideInfo.value, dash: false };
   log('sideUnavailable', side);
-  showToast('Dash needs your home server', 4000);
+  showToast(t('side.needsServer'), 4000);
 }
 
 export function switchSide(side: Side) {
   log('switchSide', side);
   if (MOCK) {
     if (MOCK_PARAM === 'unavail') return sideUnavailable(side);
-    showToast(`Desktop mock: the shell would open ${side === 'dash' ? 'Dash' : 'Media'} now`);
+    showToast(t('side.mock', { side: side === 'dash' ? 'Dash' : t('set.media') }));
     return;
   }
   send({ type: 'switchSide', side });

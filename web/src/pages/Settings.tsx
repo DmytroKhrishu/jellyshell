@@ -3,26 +3,29 @@ import { openPicker } from '../components/Dialog';
 import { setBackdrop } from '../components/Backdrop';
 import { auth, logout, VERSION, DEVICE_ID } from '../lib/jellyfin';
 import { settings, updateSettings, LANGS, langName } from '../lib/settings';
+import { t, tk, UI_LANGS } from '../lib/i18n';
+import type { Lang } from '../lib/i18n';
 import { useInitialFocus } from '../lib/useInitialFocus';
 import { capabilities, capsSource, isNative } from '../lib/bridge';
 import { audioBoost, BOOST_STEPS, boostAvailable, boostLabel, setBoost } from '../lib/audioboost';
-import { picture, loadPicture, brightnessLabel, contrastLabel } from '../lib/picture';
+import { picture, loadPicture, brightnessLabel, contrastLabel, CONTRAST, nearStep } from '../lib/picture';
 import { openPictureDialog } from '../components/PictureDialog';
 import { TIME_ZONES, activeTz, clientTz, serverTz, tzLabel, fmtTimeIn } from '../lib/clock';
 import { sideInfo, setStartSide } from '../lib/sides';
-import { NEXT_AUTOPLAY } from '../components/NextCountdown';
+import { NEXT_AUTOPLAY, autoplayLabel } from '../components/NextCountdown';
 import { uiServers } from '../lib/uiservers';
 import { openUiServerDialog, uiServerLabel, UiServerDialog } from '../components/UiServerDialog';
 import { openRemoteDialog, RemoteDialog } from '../components/RemoteDialog';
 import { remotes } from '../lib/remote';
 import { noPageServer } from '../lib/uisource';
 
-const STILL_WATCHING: [number, string][] = [[0, 'Off'], [30, '30 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']];
-const SKIP_INTROS: ['ask' | 'seen' | 'always', string, string][] = [
-  ['ask', 'Ask', 'Show a Skip button only'],
-  ['seen', 'After first viewing', "Watch a show's intro once, skip it after that"],
-  ['always', 'Always', 'Skip every intro and recap, films too'],
-];
+// Values only: labels are read while rendering, so they follow the interface language.
+const STILL_WATCHING = [0, 30, 60, 120, 180];
+const stillLabel = (min: number) => (!min ? t('common.off') : min % 60 ? t('unit.min', { n: min }) : t('set.stillHours', { n: min / 60 }));
+const SKIP_INTROS = ['ask', 'seen', 'always'] as const;
+/** Recognisable whatever language the app is in, so it is not translated. */
+const LANG_LABEL = 'Language · Мова';
+const onOff = (v: boolean) => (v ? t('common.on') : t('common.off'));
 
 function SetRow({ label, value, hint, onClick, fkey }: { label: string; value: string; hint?: string; onClick: () => void; fkey?: string }) {
   return (
@@ -50,58 +53,58 @@ export function Settings({ active }: { active: boolean }) {
   }, [active]);
 
   const langPicker = (title: string, cur: string, extra: [string, string][], set: (v: string) => void) =>
-    openPicker([{ title, options: [...extra, ...LANGS].map(([v, l]) => ({ label: l, value: v, selected: v === cur })), onPick: set }]);
+    openPicker([{ title, options: [...extra, ...LANGS.map((l) => [l, langName(l)] as const)].map(([v, l]) => ({ label: l, value: v, selected: v === cur })), onPick: set }]);
 
   return (
     <div class="vscroll" ref={ref} data-vscroll data-margintop="10rem" data-marginbottom="5rem" data-group="settings">
       <div class="vtrack page-pad">
         <div class="settings">
-          <h1 data-scrolltop>Settings</h1>
+          <h1 data-scrolltop>{t('set.title')}</h1>
           <div class="set-group">
-            <h3>Playback</h3>
+            <h3>{t('set.playback')}</h3>
             <SetRow
               label="HDR"
-              hint="Off keeps the TV in SDR: the server converts HDR films to SDR (adjust below). Auto switches the TV to HDR for HDR content."
-              value={s.hdr === 'off' ? 'Off' : 'Auto'}
+              hint={t('set.hdrHint')}
+              value={s.hdr === 'off' ? t('common.off') : t('set.auto')}
               onClick={() => updateSettings({ hdr: s.hdr === 'off' ? 'auto' : 'off' })}
             />
             {s.hdr === 'off' && pic?.canEdit && (
               <SetRow
-                label="HDR picture"
-                hint="How bright HDR films look after conversion. Server-wide; applies from the next play (also in the player's Picture menu)."
-                value={brightnessLabel(pic.brightness) + (contrastLabel(pic.contrast) !== 'Standard' ? ' · ' + contrastLabel(pic.contrast) : '')}
+                label={t('set.hdrPicture')}
+                hint={t('set.hdrPictureHint')}
+                value={brightnessLabel(pic.brightness) + (nearStep(CONTRAST, pic.contrast) !== 1 ? ' · ' + contrastLabel(pic.contrast) : '')}
                 fkey="set-pic-b"
                 onClick={() => openPictureDialog()}
               />
             )}
             <SetRow
-              label="Match frame rate"
-              hint="Switch the TV to the video's frame rate (24p for films)."
-              value={s.matchFrameRate ? 'On' : 'Off'}
+              label={t('set.frameRate')}
+              hint={t('set.frameRateHint')}
+              value={onOff(s.matchFrameRate)}
               onClick={() => updateSettings({ matchFrameRate: !s.matchFrameRate })}
             />
             <SetRow
-              label="Default audio language"
-              value={s.audioLang ? langName(s.audioLang) : 'File default'}
-              onClick={() => langPicker('Audio language', s.audioLang, [['', 'File default']], (v) => updateSettings({ audioLang: v }))}
+              label={t('set.audioLang')}
+              value={s.audioLang ? langName(s.audioLang) : t('set.fileDefault')}
+              onClick={() => langPicker(t('set.audioLangTitle'), s.audioLang, [['', t('set.fileDefault')]], (v) => updateSettings({ audioLang: v }))}
             />
             <SetRow
-              label="Subtitles"
-              value={s.subLang === 'off' ? 'Off (forced only)' : s.subLang ? langName(s.subLang) : 'File default'}
+              label={t('track.subtitles')}
+              value={s.subLang === 'off' ? t('set.subsForced') : s.subLang ? langName(s.subLang) : t('set.fileDefault')}
               onClick={() =>
-                langPicker('Subtitle language', s.subLang, [['off', 'Off (forced only)'], ['', 'File default']], (v) => updateSettings({ subLang: v }))
+                langPicker(t('set.subLangTitle'), s.subLang, [['off', t('set.subsForced')], ['', t('set.fileDefault')]], (v) => updateSettings({ subLang: v }))
               }
             />
             {boostAvailable() ? (
               <SetRow
-                label="Audio boost"
-                hint="Louder quiet mixes (+dB with a limiter); Night mode evens out loud effects vs. dialogue. Also in the player's Audio & Subtitles."
-                value={boostLabel(audioBoost.value.db) + (audioBoost.value.night ? ' · Night' : '')}
+                label={t('pl.boost')}
+                hint={t('set.boostHint')}
+                value={audioBoost.value.night ? t('set.boostNight', { boost: boostLabel(audioBoost.value.db) }) : boostLabel(audioBoost.value.db)}
                 onClick={() =>
                   openPicker(
                     [
-                      { title: 'Audio boost', icon: 'boost', options: BOOST_STEPS.map((d) => ({ label: boostLabel(d), value: String(d), selected: d === audioBoost.value.db })), onPick: (v) => setBoost({ db: +v }) },
-                      { title: 'Night mode', icon: 'night', options: [{ label: 'Off', value: '0', selected: !audioBoost.value.night }, { label: 'On', value: '1', selected: audioBoost.value.night }], onPick: (v) => setBoost({ night: v === '1' }) },
+                      { title: t('pl.boost'), icon: 'boost', options: BOOST_STEPS.map((d) => ({ label: boostLabel(d), value: String(d), selected: d === audioBoost.value.db })), onPick: (v) => setBoost({ db: +v }) },
+                      { title: t('pl.night'), icon: 'night', options: [{ label: t('common.off'), value: '0', selected: !audioBoost.value.night }, { label: t('common.on'), value: '1', selected: audioBoost.value.night }], onPick: (v) => setBoost({ night: v === '1' }) },
                     ],
                     false,
                   )
@@ -109,53 +112,60 @@ export function Settings({ active }: { active: boolean }) {
               />
             ) : null}
             <SetRow
-              label="Skip intros"
-              hint="A show's intro plays once, then it's skipped (with a few seconds to go back). Recaps skip when bingeing."
-              value={SKIP_INTROS.find(([v]) => v === s.skipIntros)?.[1] ?? 'After first viewing'}
+              label={t('set.skipIntros')}
+              hint={t('set.skipIntrosHint')}
+              value={tk(`set.skip.${SKIP_INTROS.find((v) => v === s.skipIntros) ?? 'seen'}`)}
               fkey="set-skipintros"
               onClick={() =>
-                openPicker([{ title: 'Skip intros', options: SKIP_INTROS.map(([v, l, sub]) => ({ label: l, value: v, sub, selected: v === s.skipIntros })), onPick: (v) => updateSettings({ skipIntros: v as any }) }])
+                openPicker([{ title: t('set.skipIntros'), options: SKIP_INTROS.map((v) => ({ label: tk(`set.skip.${v}`), value: v, sub: tk(`set.skip.${v}Sub`), selected: v === s.skipIntros })), onPick: (v) => updateSettings({ skipIntros: v as any }) }])
               }
             />
             <SetRow
-              label="Next episode autoplay"
-              hint="Countdown to the next episode once the credits start. Waits for the end if a scene follows the credits."
-              value={NEXT_AUTOPLAY.find(([v]) => v === s.nextAutoplay)?.[1] ?? `${s.nextAutoplay} s`}
+              label={t('set.autoplay')}
+              hint={t('set.autoplayHint')}
+              value={autoplayLabel(s.nextAutoplay)}
               fkey="set-nextautoplay"
               onClick={() =>
-                openPicker([{ title: 'Next episode autoplay', options: NEXT_AUTOPLAY.map(([v, l]) => ({ label: l, value: String(v), sub: v === 0 ? 'Never start the next episode by itself' : v === -1 ? 'Start it when the file ends' : undefined, selected: v === s.nextAutoplay })), onPick: (v) => updateSettings({ nextAutoplay: +v }) }])
+                openPicker([{ title: t('set.autoplay'), options: NEXT_AUTOPLAY.map((v) => ({ label: autoplayLabel(v), value: String(v), sub: v === 0 ? t('set.autoplayOffSub') : v === -1 ? t('set.autoplayEndSub') : undefined, selected: v === s.nextAutoplay })), onPick: (v) => updateSettings({ nextAutoplay: +v }) }])
               }
             />
             <SetRow
-              label="More Like This at credits"
-              hint="Movies: when the end credits start, a row of related titles slides up. Down to browse, B to hide."
-              value={s.creditsShelf ? 'On' : 'Off'}
+              label={t('set.shelf')}
+              hint={t('set.shelfHint')}
+              value={onOff(s.creditsShelf)}
               fkey="set-creditsshelf"
               onClick={() => updateSettings({ creditsShelf: !s.creditsShelf })}
             />
             <SetRow
-              label="Still watching check"
-              hint="Episodes only: after this long with no button presses, playback stops and asks if you're still there."
-              value={STILL_WATCHING.find(([m]) => m === s.stillWatchingMin)?.[1] ?? `${s.stillWatchingMin} min`}
+              label={t('set.still')}
+              hint={t('set.stillHint')}
+              value={stillLabel(s.stillWatchingMin)}
               fkey="set-stillwatching"
-              onClick={() => openPicker([{ title: 'Still watching check', options: STILL_WATCHING.map(([m, l]) => ({ label: l, value: String(m), selected: m === s.stillWatchingMin })), onPick: (v) => updateSettings({ stillWatchingMin: +v }) }])}
+              onClick={() => openPicker([{ title: t('set.still'), options: STILL_WATCHING.map((m) => ({ label: stillLabel(m), value: String(m), selected: m === s.stillWatchingMin })), onPick: (v) => updateSettings({ stillWatchingMin: +v }) }])}
             />
           </div>
           <div class="set-group">
-            <h3>Interface</h3>
-            <SetRow label="Reduce motion" hint="Disables Ken Burns backdrops and page animations." value={s.reduceMotion ? 'On' : 'Off'} onClick={() => updateSettings({ reduceMotion: !s.reduceMotion })} />
+            <h3>{t('set.interface')}</h3>
             <SetRow
-              label="Time zone"
-              hint={`Clock and "Ends at" times. Auto uses the server's zone${serverTz.value ? ` (${tzLabel(serverTz.value)})` : ''}; this device reports ${tzLabel(clientTz)}.`}
-              value={s.timeZone === 'auto' || !s.timeZone ? `Auto · ${tzLabel(activeTz.value)}` : tzLabel(s.timeZone)}
+              label={LANG_LABEL}
+              hint={t('set.langHint')}
+              value={UI_LANGS.find(([l]) => l === s.uiLang)?.[1] ?? 'English'}
+              fkey="set-uilang"
+              onClick={() => openPicker([{ title: LANG_LABEL, options: UI_LANGS.map(([l, name]) => ({ label: name, value: l, selected: l === s.uiLang })), onPick: (v) => updateSettings({ uiLang: v as Lang }) }])}
+            />
+            <SetRow label={t('set.motion')} hint={t('set.motionHint')} value={onOff(s.reduceMotion)} onClick={() => updateSettings({ reduceMotion: !s.reduceMotion })} />
+            <SetRow
+              label={t('set.tz')}
+              hint={serverTz.value ? t('set.tzHintServer', { server: tzLabel(serverTz.value), device: tzLabel(clientTz) }) : t('set.tzHint', { device: tzLabel(clientTz) })}
+              value={s.timeZone === 'auto' || !s.timeZone ? t('set.tzAuto', { zone: tzLabel(activeTz.value) }) : tzLabel(s.timeZone)}
               fkey="set-tz"
               onClick={() =>
                 openPicker([
                   {
-                    title: 'Time zone',
+                    title: t('set.tz'),
                     options: [
-                      { label: 'Auto (server)', value: 'auto', sub: serverTz.value ? tzLabel(serverTz.value) : undefined, selected: s.timeZone === 'auto' || !s.timeZone },
-                      ...TIME_ZONES.map(([z, l]) => ({ label: l, value: z, sub: fmtTimeIn(z), selected: s.timeZone === z })),
+                      { label: t('set.tzAutoServer'), value: 'auto', sub: serverTz.value ? tzLabel(serverTz.value) : undefined, selected: s.timeZone === 'auto' || !s.timeZone },
+                      ...TIME_ZONES.map((z) => ({ label: tzLabel(z), value: z, sub: fmtTimeIn(z), selected: s.timeZone === z })),
                     ],
                     onPick: (v) => updateSettings({ timeZone: v }),
                   },
@@ -163,17 +173,17 @@ export function Settings({ active }: { active: boolean }) {
               }
             />
             <SetRow
-              label="Clock"
-              hint='Time format for the clock and "Ends at".'
-              value={s.clock === '12h' ? '12-hour' : '24-hour'}
+              label={t('set.clock')}
+              hint={t('set.clockHint')}
+              value={s.clock === '12h' ? t('set.clock12') : t('set.clock24')}
               fkey="set-clock"
               onClick={() => updateSettings({ clock: s.clock === '12h' ? '24h' : '12h' })}
             />
             {sideInfo.value && (
               <SetRow
-                label="Open on"
-                hint="Which side the app starts on. Switch any time with the View button or the Dash pill."
-                value={sideInfo.value.startSide === 'dash' ? 'Dash' : 'Media'}
+                label={t('set.openOn')}
+                hint={t('set.openOnHint')}
+                value={sideInfo.value.startSide === 'dash' ? 'Dash' : t('set.media')}
                 fkey="set-startside"
                 onClick={() => setStartSide(sideInfo.value?.startSide === 'dash' ? 'media' : 'dash')}
               />
@@ -181,42 +191,42 @@ export function Settings({ active }: { active: boolean }) {
           </div>
           {!noPageServer() && (
             <div class="set-group">
-              <h3>Remote</h3>
+              <h3>{t('set.remote')}</h3>
               <SetRow
-                label="Phone remote"
-                hint="Control this screen from your phone: D-pad, swipe pad, buttons and typing. Pair with a code."
-                value={remotes.value?.length ? `${remotes.value.length} paired` : 'Pair a phone'}
+                label={t('set.phoneRemote')}
+                hint={t('set.phoneRemoteHint')}
+                value={remotes.value?.length ? t('set.paired', { n: remotes.value.length }) : t('set.pairPhone')}
                 fkey="set-remote"
                 onClick={() => openRemoteDialog()}
               />
             </div>
           )}
           <div class="set-group">
-            <h3>Account</h3>
+            <h3>{t('set.account')}</h3>
             {uiServers.value && (
               <SetRow
-                label="JellyShell server"
-                hint="Page server for Requests, Downloads and subtitle tools. Change or clear it here; the app reloads."
+                label={t('set.jsServer')}
+                hint={t('set.jsServerHint')}
                 value={uiServerLabel('media')}
                 fkey="set-uiserver"
                 onClick={() => openUiServerDialog('media')}
               />
             )}
             {uiServers.value && (sideInfo.value || uiServers.value.dash || uiServers.value.defaults.dash) && (
-              <SetRow label="Dash server" hint="Optional TV dashboard (View button)." value={uiServerLabel('dash')} fkey="set-dashserver" onClick={() => openUiServerDialog('dash')} />
+              <SetRow label={t('set.dashServer')} hint={t('set.dashServerHint')} value={uiServerLabel('dash')} fkey="set-dashserver" onClick={() => openUiServerDialog('dash')} />
             )}
-            <SetRow label="Server" value={a?.serverName ? `${a.serverName} · ${a.server.replace(/^https?:\/\//, '')}` : a?.server ?? ''} onClick={() => {}} />
-            <SetRow label="Signed in as" value={a?.userName ?? ''} onClick={() => {}} />
+            <SetRow label={t('set.server')} value={a?.serverName ? `${a.serverName} · ${a.server.replace(/^https?:\/\//, '')}` : a?.server ?? ''} onClick={() => {}} />
+            <SetRow label={t('set.signedInAs')} value={a?.userName ?? ''} onClick={() => {}} />
             <SetRow
-              label="Sign out"
+              label={t('set.signOut')}
               value=""
               onClick={() =>
                 openPicker([
                   {
-                    title: 'Sign out of JellyShell?',
+                    title: t('set.signOutAsk'),
                     options: [
-                      { label: 'Cancel', value: 'no', selected: true },
-                      { label: 'Sign out', value: 'yes' },
+                      { label: t('common.cancel'), value: 'no', selected: true },
+                      { label: t('set.signOut'), value: 'yes' },
                     ],
                     onPick: (v) => v === 'yes' && logout(),
                   },
@@ -225,14 +235,14 @@ export function Settings({ active }: { active: boolean }) {
             />
           </div>
           <div class="set-group">
-            <h3>About</h3>
+            <h3>{t('set.about')}</h3>
             <SetRow
               label={`JellyShell ${VERSION}`}
-              value={isNative ? 'Xbox shell' : 'Browser (mock player)'}
-              hint={`Codecs (${capsSource()}): ${capabilities.video.join(', ')} · audio ${capabilities.audioNative.join(', ')} + ${capabilities.audioFfmpeg.join(', ')}`}
+              value={isNative ? t('set.shellXbox') : t('set.shellBrowser')}
+              hint={t('set.codecs', { source: capsSource() === 'native' ? t('set.capsNative') : t('set.capsDefaults'), video: capabilities.video.join(', '), audio: capabilities.audioNative.join(', '), ffmpeg: capabilities.audioFfmpeg.join(', ') })}
               onClick={() => {}}
             />
-            <SetRow label="Device ID" value={DEVICE_ID.slice(0, 22)} onClick={() => {}} />
+            <SetRow label={t('set.deviceId')} value={DEVICE_ID.slice(0, 22)} onClick={() => {}} />
           </div>
         </div>
       </div>

@@ -17,7 +17,7 @@ import { Login } from './pages/Login';
 import { MobileChrome } from './components/MobileChrome';
 import { Icon, IconName } from './components/icons';
 import { auth, logout, setAuth, DEFAULT_SERVER } from './lib/jellyfin';
-import { tab, stack, switchTab, tabStep, pop, push, takeRestore, visitedTabs, top, visibleTabs, playback, playbackActive, closePlayback } from './lib/router';
+import { tab, stack, switchTab, tabStep, pop, push, takeRestore, visitedTabs, top, visibleTabs, tabLabel, playback, playbackActive, closePlayback } from './lib/router';
 import './lib/pip'; // picture-in-picture: global Menu = full screen
 import './lib/caps'; // per-user capabilities (hides Downloads etc.)
 import './lib/remote'; // phone remote host (resumes polling when a phone is paired)
@@ -28,6 +28,7 @@ import { pushHandler, startRemote } from './lib/input';
 import { current, focusEl, move, page, restoreIn, focusFirst, remember } from './lib/focus';
 import { itemFromEl, contextMenu, playItem, isPlayTile } from './lib/actions';
 import { log } from './lib/log';
+import { t } from './lib/i18n';
 import { send } from './lib/bridge';
 import { fmtTime, loadServerClock } from './lib/clock';
 import { dataRev, invalidate } from './lib/datasync';
@@ -65,7 +66,7 @@ function TabBar({ hidden }: { hidden: boolean }) {
             }}
           >
             <Icon name={t.id as IconName} />
-            {t.label}
+            {tabLabel(t)}
           </div>
         ))}
         {dashAvailable.value && (
@@ -95,9 +96,9 @@ function TabPage({ id, active }: { id: string; active: boolean }) {
     case 'home':
       return <Home active={active} refreshKey={rk} />;
     case 'movies':
-      return <Library type="Movie" title="Movies" active={active} refreshKey={rk} />;
+      return <Library type="Movie" title={t('tab.movies')} active={active} refreshKey={rk} />;
     case 'shows':
-      return <Library type="Series" title="Shows" active={active} refreshKey={rk} />;
+      return <Library type="Series" title={t('tab.shows')} active={active} refreshKey={rk} />;
     case 'search':
       return <Search active={active} />;
     case 'requests':

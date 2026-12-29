@@ -7,6 +7,7 @@ import { tmdbImg } from '../lib/seerr';
 import { push } from '../lib/router';
 import { registerItem } from '../lib/actions';
 import type { Credit } from '../lib/person';
+import { t } from '../lib/i18n';
 import '../styles/person.css';
 
 export const initials = (name: string) =>
@@ -62,7 +63,7 @@ export function CreditCard({ c, fkey, onSelect }: { c: Credit; fkey: string; onS
       <div class="card-art">
         <Img src={c.poster} alt={c.title} />
         {c.lib && (
-          <span class="pp-inlib" title="In your library">
+          <span class="pp-inlib" title={t('person.inLibrary')}>
             <Icon name="library" stroke={2.6} />
           </span>
         )}

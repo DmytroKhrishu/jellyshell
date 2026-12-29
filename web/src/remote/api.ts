@@ -3,12 +3,14 @@
 // web app when it is created, so pairing in Safari and then "Add to Home Screen" keeps the pairing.
 import { signal } from '@preact/signals';
 import type { PlayerOp, PlayerState } from '../lib/remote';
+import { chooseLang } from './i18n';
 
 const TOKEN_KEY = 'jsr.token';
 const HOST_KEY = 'jsr.host';
 const COOKIE = 'jsr_token';
 
 export interface TvState {
+  lang?: string; // the TV's interface language (its labels below are written in it); absent = an older page
   text: { label: string; value: string; secret: boolean } | null;
   player: PlayerState | null;
 }
@@ -135,6 +137,7 @@ export function startWatch() {
         netError.value = false;
         online.value = r.online;
         tv.value = r.state;
+        if (r.state) chooseLang(r.state.lang ?? 'en');
         tvAt.value = performance.now();
         if (r.name && r.name !== hostName.value) {
           hostName.value = r.name;

@@ -7,6 +7,8 @@ import { auth } from './jellyfin';
 import { noPageServer } from './uisource';
 import { fmtDate, todayYmd } from './clock';
 import { log } from './log';
+import { t, tk } from './i18n';
+import type { PlainKey } from './i18n';
 
 export interface RelDate {
   date: string;
@@ -113,20 +115,20 @@ async function flush() {
 // ---------------- formatting ----------------
 const future = (d?: string | null) => !!d && d > todayYmd();
 const short = (d: string) => fmtDate(d, 'auto');
-const epCode = (e: EpDate) => (e.season != null && e.episode != null ? `S${e.season}E${e.episode}` : '');
+const epCode = (e: EpDate) => (e.season != null && e.episode != null ? t('ep.code', { s: e.season, e: e.episode }) : '');
 
 function tvStatus(d: TvDates) {
   switch (d.status) {
     case 'Returning Series':
-      return 'Returning';
+      return t('rel.returning');
     case 'Ended':
-      return 'Ended';
+      return t('rel.ended');
     case 'Canceled':
-      return 'Canceled';
+      return t('rel.canceled');
     case 'In Production':
     case 'Planned':
     case 'Pilot':
-      return 'In production';
+      return t('rel.inProduction');
   }
   return d.status ?? '';
 }
@@ -135,9 +137,9 @@ function tvStatus(d: TvDates) {
 export function cardDates(d: Dates | null | undefined, fallbackYear: string): { text: string; coming: string | null } {
   if (!d) return { text: fallbackYear, coming: null };
   if (d.type === 'tv') {
-    if (future(d.firstAirDate)) return { text: `Premieres ${short(d.firstAirDate!)}`, coming: short(d.firstAirDate!) };
+    if (future(d.firstAirDate)) return { text: t('rel.premieresOn', { date: short(d.firstAirDate!) }), coming: short(d.firstAirDate!) };
     const next = d.nextEpisode?.date && !future(d.nextEpisode.date) ? null : d.nextEpisode;
-    if (next?.date) return { text: `${tvStatus(d)} · Next ep ${short(next.date)}`, coming: `Ep ${short(next.date)}` };
+    if (next?.date) return { text: `${tvStatus(d)} · ${t('rel.nextEp', { date: short(next.date) })}`, coming: t('rel.ep', { date: short(next.date) }) };
     const y0 = (d.firstAirDate ?? '').slice(0, 4);
     const y1 = (d.lastAirDate ?? '').slice(0, 4);
     const span = d.status === 'Ended' || d.status === 'Canceled' ? (y1 && y1 !== y0 ? `${y0}–${y1}` : y0) : y0 ? `${y0}–` : '';
@@ -150,13 +152,13 @@ export function cardDates(d: Dates | null | undefined, fallbackYear: string): { 
   if (!first || future(first)) {
     const when = (cin && future(cin.date) ? cin : dig) ?? null;
     const day = when?.date ?? first;
-    if (!day) return { text: 'Coming soon', coming: 'Soon' };
-    return { text: `${when === cin && cin ? 'In cinemas' : when === dig && dig ? 'Digital' : 'Coming'} ${short(day)}`, coming: short(day) };
+    if (!day) return { text: t('rel.comingSoon'), coming: t('rel.soon') };
+    return { text: t(when === cin && cin ? 'rel.cinemasOn' : when === dig && dig ? 'rel.digitalOn' : 'rel.comingOn', { date: short(day) }), coming: short(day) };
   }
   const recent = (x?: RelDate) => !!x && !future(x.date) && Date.parse(todayYmd()) - Date.parse(x.date) < 120 * 864e5;
-  if (cin && !future(cin.date) && dig && future(dig.date)) return { text: `In cinemas · Digital ${short(dig.date)}`, coming: null };
-  if (recent(dig)) return { text: `Digital since ${short(dig!.date)}`, coming: null };
-  if (recent(cin) && !dig) return { text: `In cinemas since ${short(cin!.date)}`, coming: null };
+  if (cin && !future(cin.date) && dig && future(dig.date)) return { text: t('rel.cinemasNow', { date: short(dig.date) }), coming: null };
+  if (recent(dig)) return { text: t('rel.digitalSince', { date: short(dig!.date) }), coming: null };
+  if (recent(cin) && !dig) return { text: t('rel.cinemasSince', { date: short(cin!.date) }), coming: null };
   return { text: first.slice(0, 4), coming: null };
 }
 
@@ -167,13 +169,13 @@ export interface DateRow {
   coming?: boolean;
 }
 
-const REL_LABEL: [keyof MovieDates['releases'], string][] = [
-  ['premiere', 'Premiere'],
-  ['limited', 'Limited release'],
-  ['theatrical', 'In cinemas'],
-  ['digital', 'Digital'],
-  ['physical', 'Blu-ray / DVD'],
-  ['tv', 'TV'],
+const REL_LABEL: [keyof MovieDates['releases'], PlainKey][] = [
+  ['premiere', 'rel.premiere'],
+  ['limited', 'rel.limited'],
+  ['theatrical', 'rel.theatrical'],
+  ['digital', 'rel.digital'],
+  ['physical', 'rel.physical'],
+  ['tv', 'rel.tv'],
 ];
 
 /** Full list for the sheet / page. `home` = the region the proxy chose for most dates (shown only when it differs). */
@@ -181,10 +183,10 @@ export function dateRows(d: Dates | null | undefined): DateRow[] {
   if (!d) return [];
   if (d.type === 'tv') {
     const rows: DateRow[] = [];
-    if (d.status) rows.push({ label: 'Status', value: tvStatus(d) });
-    if (d.firstAirDate) rows.push({ label: future(d.firstAirDate) ? 'Premieres' : 'First aired', value: fmtDate(d.firstAirDate), coming: future(d.firstAirDate) });
-    if (d.lastEpisode?.date && !future(d.firstAirDate)) rows.push({ label: 'Last episode', value: fmtDate(d.lastEpisode.date), sub: [epCode(d.lastEpisode), d.lastEpisode.name].filter(Boolean).join(' · ') });
-    if (d.nextEpisode?.date) rows.push({ label: 'Next episode', value: fmtDate(d.nextEpisode.date), sub: [epCode(d.nextEpisode), d.nextEpisode.name].filter(Boolean).join(' · '), coming: future(d.nextEpisode.date) });
+    if (d.status) rows.push({ label: t('rel.status'), value: tvStatus(d) });
+    if (d.firstAirDate) rows.push({ label: future(d.firstAirDate) ? t('rel.premieres') : t('rel.firstAired'), value: fmtDate(d.firstAirDate), coming: future(d.firstAirDate) });
+    if (d.lastEpisode?.date && !future(d.firstAirDate)) rows.push({ label: t('rel.lastEpisode'), value: fmtDate(d.lastEpisode.date), sub: [epCode(d.lastEpisode), d.lastEpisode.name].filter(Boolean).join(' · ') });
+    if (d.nextEpisode?.date) rows.push({ label: t('rel.nextEpisode'), value: fmtDate(d.nextEpisode.date), sub: [epCode(d.nextEpisode), d.nextEpisode.name].filter(Boolean).join(' · '), coming: future(d.nextEpisode.date) });
     return rows;
   }
   const count = new Map<string, number>();
@@ -192,8 +194,8 @@ export function dateRows(d: Dates | null | undefined): DateRow[] {
   const home = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   const rows: DateRow[] = REL_LABEL.filter(([k]) => d.releases[k]).map(([k, label]) => {
     const r = d.releases[k]!;
-    return { label, value: fmtDate(r.date), sub: [r.note, r.region !== home ? r.region : ''].filter(Boolean).join(' · '), coming: future(r.date) };
+    return { label: tk(label), value: fmtDate(r.date), sub: [r.note, r.region !== home ? r.region : ''].filter(Boolean).join(' · '), coming: future(r.date) };
   });
-  if (!rows.length && d.releaseDate) rows.push({ label: future(d.releaseDate) ? 'Coming' : 'Released', value: fmtDate(d.releaseDate), coming: future(d.releaseDate) });
+  if (!rows.length && d.releaseDate) rows.push({ label: future(d.releaseDate) ? t('rel.coming') : t('rel.released'), value: fmtDate(d.releaseDate), coming: future(d.releaseDate) });
   return rows;
 }

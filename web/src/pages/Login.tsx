@@ -7,22 +7,27 @@ import {
 import { focusEl, focusFirst } from '../lib/focus';
 import { log } from '../lib/log';
 import { uiMode } from '../lib/mode';
+import { LangSwitch } from '../components/LangSwitch';
+import { t } from '../lib/i18n';
 
 type Mode = 'qc' | 'password';
 const SERVER_KEY = 'jellyshell.server';
 const USER_KEY = 'jellyshell.lastUser';
 
+/** A message kept in state: read while rendering, so it follows a language switch on this very screen. */
+type Msg = { text: () => string } | null;
+
 /** Human error text for a failed sign-in / probe. Never includes the password. */
 function signInError(e: any, server: string) {
   if (e instanceof ApiError) {
-    if (e.status === 401) return 'Wrong username or password.';
-    if (e.status === 403) return 'This account is disabled or not allowed to sign in from here.';
-    if (e.status === 429) return 'Too many attempts. Wait a minute and try again.';
-    if (e.status >= 500) return `The server had a problem (${e.status}). Try again in a moment.`;
-    return `Sign-in failed (${e.status}).`;
+    if (e.status === 401) return t('login.err401');
+    if (e.status === 403) return t('login.err403');
+    if (e.status === 429) return t('login.err429');
+    if (e.status >= 500) return t('login.err5xx', { code: e.status });
+    return t('login.errOther', { code: e.status });
   }
   // fetch() rejects with a TypeError when the host is down / unreachable / blocked (CORS, mixed content).
-  return `Can't reach the server at ${server.replace(/^https?:\/\//, '')}. Check the address and that you're on the same network (or Tailscale).`;
+  return t('login.errNetwork', { host: server.replace(/^https?:\/\//, '') });
 }
 
 export function Login() {
@@ -69,7 +74,7 @@ export function Login() {
         <h1>
           Jelly<span>Shell</span>
         </h1>
-        <p class="login-tag">Your Jellyfin library, made for the couch.</p>
+        <p class="login-tag">{t('login.tag')}</p>
       </div>
       <div class="login-panel" ref={panel} data-scope>
         <div class="seg-ctl" role="tablist" data-group="login-seg">
@@ -82,7 +87,7 @@ export function Login() {
             onClick={() => setMode('qc')}
             onFocus={() => uiMode.value === 'tv' && setMode('qc')}
           >
-            Quick Connect
+            {t('login.quickConnect')}
           </div>
           <div
             class={'seg focusable' + (mode === 'password' ? ' on' : '')}
@@ -93,7 +98,7 @@ export function Login() {
             onClick={() => setMode('password')}
             onFocus={() => uiMode.value === 'tv' && setMode('password')}
           >
-            {uiMode.value === 'mobile' ? 'Password' : 'Username & Password'}
+            {uiMode.value === 'mobile' ? t('login.password') : t('login.userPassword')}
           </div>
         </div>
 
@@ -114,15 +119,16 @@ export function Login() {
             <>
               <span class={'srv-dot ' + reach} aria-hidden="true" />
               <span class="srv-name">
-                {serverName || (reach === 'checking' ? 'Connecting…' : reach === 'down' ? 'Server unreachable' : 'Jellyfin')}
+                {serverName || (reach === 'checking' ? t('login.connecting') : reach === 'down' ? t('login.unreachable') : 'Jellyfin')}
                 <small>{server.replace(/^https?:\/\//, '')}</small>
               </span>
               <div class="pill focusable srv-change" tabIndex={-1} data-fkey="srv-change" onClick={() => setEditServer(true)}>
-                Change
+                {t('login.change')}
               </div>
             </>
           )}
         </div>
+        <LangSwitch />
       </div>
     </div>
   );
@@ -138,17 +144,19 @@ function normalizeServer(s: string) {
 
 function QuickConnect({ server, reach, onDone }: { server: string; reach: string; onDone: (r: any) => void }) {
   const [code, setCode] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<Msg>(null);
+  // The path is set in bold inside the sentence, wherever the language puts it.
+  const [before, after] = t('login.qcSteps', { path: '\n' }).split('\n');
   useEffect(() => {
     if (reach !== 'ok') return;
     let stop = false;
     let poll: number | undefined;
     (async () => {
-      setErr('');
+      setErr(null);
       setCode('');
       try {
         if (!(await quickConnectEnabled(server))) {
-          setErr('Quick Connect is turned off on this server. Use username & password.');
+          setErr({ text: () => t('login.qcOff') });
           return;
         }
         const qc = await quickConnectInitiate(server);
@@ -172,7 +180,7 @@ function QuickConnect({ server, reach, onDone }: { server: string; reach: string
         };
         tick();
       } catch (e) {
-        setErr(signInError(e, server));
+        setErr({ text: () => signInError(e, server) });
       }
     })();
     return () => {
@@ -184,18 +192,20 @@ function QuickConnect({ server, reach, onDone }: { server: string; reach: string
   return (
     <div class="login-body qc">
       <div class="qc-steps">
-        In another signed-in Jellyfin app open <b>Settings → Quick Connect</b> and enter this code:
+        {before}
+        <b>{t('login.qcPath')}</b>
+        {after}
       </div>
       <div class="qc-code">{reach === 'down' ? '——' : code || '······'}</div>
       <div class="qc-wait">
         {code && !err && (
           <>
-            <div class="spinner" /> Waiting for approval…
+            <div class="spinner" /> {t('login.qcWaiting')}
           </>
         )}
       </div>
       {reach === 'down' && <div class="err">{signInError(new TypeError(), server)}</div>}
-      {err && <div class="err">{err}</div>}
+      {err && <div class="err">{err.text()}</div>}
     </div>
   );
 }
@@ -205,7 +215,7 @@ function PasswordForm({ server, reach, onDone }: { server: string; reach: string
   const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<Msg>(null);
   const pwRef = useRef<HTMLInputElement>(null);
   const userRef = useRef<HTMLInputElement>(null);
 
@@ -220,12 +230,12 @@ function PasswordForm({ server, reach, onDone }: { server: string; reach: string
     if (busy) return;
     const u = user.trim();
     if (!u) {
-      setErr('Enter your username.');
+      setErr({ text: () => t('login.enterUser') });
       userRef.current?.focus();
       return;
     }
     setBusy(true);
-    setErr('');
+    setErr(null);
     try {
       const r = await passwordAuth(server, u, pw);
       localStorage.setItem(USER_KEY, u);
@@ -235,7 +245,7 @@ function PasswordForm({ server, reach, onDone }: { server: string; reach: string
       onDone(r);
     } catch (ex: any) {
       log('password sign-in failed', ex instanceof ApiError ? ex.status : 'network');
-      setErr(signInError(ex, server));
+      setErr({ text: () => signInError(ex, server) });
       setBusy(false);
       pwRef.current?.select?.();
     }
@@ -244,7 +254,7 @@ function PasswordForm({ server, reach, onDone }: { server: string; reach: string
   return (
     <form class="login-body pw" onSubmit={submit} autocomplete="on" action="#" method="post">
       <Field
-        label="Username"
+        label={t('login.username')}
         name="username"
         inputRef={userRef}
         value={user}
@@ -256,7 +266,7 @@ function PasswordForm({ server, reach, onDone }: { server: string; reach: string
         data-autofocus
       />
       <Field
-        label="Password"
+        label={t('login.password')}
         name="password"
         inputRef={pwRef}
         value={pw}
@@ -270,29 +280,29 @@ function PasswordForm({ server, reach, onDone }: { server: string; reach: string
             class="pw-toggle focusable"
             role="button"
             tabIndex={-1}
-            aria-label={show ? 'Hide password' : 'Show password'}
+            aria-label={show ? t('login.hidePw') : t('login.showPw')}
             onMouseDown={(e) => e.preventDefault() /* keep the caret in the field */}
             onClick={(e) => {
               e.stopPropagation();
               setShow((v) => !v);
             }}
           >
-            {show ? 'Hide' : 'Show'}
+            {show ? t('login.hide') : t('login.show')}
           </span>
         }
       />
       {err && (
         <div class="err" role="alert">
-          {err}
+          {err.text()}
         </div>
       )}
       <button type="submit" class={'btn focusable btn-primary' + (busy || reach === 'down' ? ' busy' : '')} tabIndex={-1} disabled={busy}>
         {busy ? (
           <>
-            <span class="spinner" /> Signing in…
+            <span class="spinner" /> {t('login.signingIn')}
           </>
         ) : (
-          'Sign In'
+          t('login.signIn')
         )}
       </button>
     </form>
@@ -357,16 +367,16 @@ function ServerForm({ initial, onDone, onCancel }: { initial: string; onDone: (s
         onDone(v);
       }}
     >
-      <Field label="Server" name="server" inputRef={ref} value={v} onInput={setV} type="url" autocomplete="url" enterKeyHint="done" onEnter={() => onDone(v)} />
+      <Field label={t('login.server')} name="server" inputRef={ref} value={v} onInput={setV} type="url" autocomplete="url" enterKeyHint="done" onEnter={() => onDone(v)} />
       <div class="btn-row">
         <button type="submit" class="btn focusable" tabIndex={-1}>
-          Connect
+          {t('login.connect')}
         </button>
         <div class="btn focusable" tabIndex={-1} onClick={() => onDone(DEFAULT_SERVER)}>
-          Default ({DEFAULT_SERVER.replace(/^https?:\/\//, '')})
+          {t('login.default', { host: DEFAULT_SERVER.replace(/^https?:\/\//, '') })}
         </div>
         <div class="btn focusable" tabIndex={-1} onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </div>
       </div>
     </form>
