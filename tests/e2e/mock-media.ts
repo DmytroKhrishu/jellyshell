@@ -58,6 +58,8 @@ export function mediaJellyfin(opts: { playback?: 'direct' | 'error' } = {}): Han
     if (p === '/UserItems/Resume') return { json: list([episode(2, 3), film]) };
     if (p === '/Shows/NextUp') return { json: list(q.get('seriesId') ? [episode(2, 3)] : [{ ...episode(3, 4), Id: 'SE3E4' }, { ...episode(1, 7), Id: 'SE1E7', SeriesName: 'Show 2' }]) };
     if (/^\/Shows\/[^/]+\/Seasons$/.test(p)) return { json: list(seasons) };
+    const from = /^SE(\d)E(\d)$/.exec(q.get('startItemId') ?? ''); // "this episode and the next one"
+    if (from && p.endsWith('/Episodes')) return { json: list(eps(+from[1]).slice(+from[2] - 1, +from[2] + 1)) };
     if (/^\/Shows\/[^/]+\/Episodes$/.test(p)) return { json: list(eps(Number(q.get('seasonId')?.slice(2)) || 2)) };
     if (/\/Similar$/.test(p)) return { json: list(movies.slice(3, 8)) };
     if (/^\/MediaSegments\//.test(p)) return { json: { Items: segments } };

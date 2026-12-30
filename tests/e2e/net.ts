@@ -13,6 +13,7 @@ export interface Mock {
   json?: unknown;
   body?: string | Buffer;
   contentType?: string;
+  headers?: Record<string, string>;
   delayMs?: number;
 }
 export type Handler = (url: URL, req: Request) => Mock | undefined;
@@ -33,7 +34,7 @@ export async function lockNetwork(context: BrowserContext, appOrigin: string, ha
       if (!m) continue;
       if (m.delayMs) await new Promise((r) => setTimeout(r, m.delayMs));
       if (m.json !== undefined) return route.fulfill({ status: m.status ?? 200, contentType: 'application/json', body: JSON.stringify(m.json) });
-      return route.fulfill({ status: m.status ?? 200, contentType: m.contentType, body: m.body ?? '' });
+      return route.fulfill({ status: m.status ?? 200, contentType: m.contentType, headers: m.headers, body: m.body ?? '' });
     }
     if (url.origin === appOrigin && !url.pathname.startsWith('/api/') && url.pathname !== '/log') return route.continue();
     blocked.push(`${req.method()} ${req.url()}`);

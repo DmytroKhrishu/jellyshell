@@ -7,7 +7,7 @@ npm test
 ```
 
 It installs whatever is missing (root, `web/`, `dash/web/` node_modules and a headless Chromium, via `tests/setup.mjs`),
-then runs everything in about 15 s. CI runs the same command as the first job of `.github/workflows/build.yml`.
+then runs everything in about a minute. CI runs the same command as the first job of `.github/workflows/build.yml`.
 
 | Command | What |
 |---|---|
@@ -63,6 +63,11 @@ was sent.
   without a reload, and it is still Ukrainian after one; the sign-in switch is reachable and never takes the first focus;
   `language=uk` reaches only the Seerr endpoints where it means the language of the texts; dates, 12h / 24h and time zone.
   Uses the fuller fake library and page server in `mock-media.ts`.
+- `remote-pip.spec.ts`, `remote-hints.spec.ts` (media, Android TV user agent, helpers in `tv.ts`): a plain TV remote, so only arrows,
+  Enter and Escape are pressed. PiP: back to full screen, close, reach the buttons from every tab, dialogs, end of the video, next
+  episode, focus never under the window. Hints: no controller button named on any screen in English and Ukrainian, live switch
+  with a fake Gamepad API pad, Xbox and desktop unchanged. `holdAndroid()` holds a key the way Android's WebView reports it
+  (`repeat` always false). `mock-stream.ts` gives the `<video>` a silent WAV it can really play and seek.
 - `dash-photos.spec.ts` (Dash): Photos with 12 photos in a row. Right to the last one keeps it inside the safe edge.
 
 ## When a bug comes back
@@ -71,7 +76,8 @@ Add a test for it here before (or with) the fix, run `npm test`, and keep it gre
 `tests/e2e/` with mocked data only.
 
 ## Not covered
-- The Xbox itself: WebView2 gamepad keyCodes (195+), native video, HDMI modes. The tests drive arrow keys in Chromium.
-- Pages without tests yet: Home hero, Search, Requests, the player and its episodes panel (the panel's padding case is
-  covered at engine level), Dash tabs other than Photos.
+- The Xbox itself: WebView2, native video, HDMI modes. Key codes 195+ are only dispatched as synthetic events.
+- A real Android TV: its remote, on-screen keyboard and WebView. The tests only copy its user agent and key events.
+- Pages without tests of their own yet: Home hero, Search and Requests results, the player's transport and tracks, Dash tabs other
+  than Photos.
 - Visual looks (no screenshot diffs).

@@ -10,7 +10,10 @@ asks for the address on first launch ("Set up JellyShell"; backing out leaves th
 - Hardware acceleration on, autoplay without a user gesture, DOM storage (login persists).
 - Remote: D-pad/OK reach the page as arrows/Enter (Chromium does that itself). **Back** becomes keydown/keyup
   `Escape` (27) = the app's `back` action in `web/src/lib/input.ts`. Back at Home root does nothing (the app never
-  exits on B, same as Xbox); use the TV's Home button.
+  exits on B, same as Xbox); use the TV's Home button. Everything works with arrows + OK + Back, and hints say so
+  (docs/controller-ux.md a7).
+- Held keys: the WebView reports every repeat as a new keydown (`repeat` is always false for real keys; the wrapper sets it on
+  Back). `lib/input.ts` works it out for this user agent, so hold OK = card menu and held arrows speed up seeking.
 - UA gets `JellyShellTV/<version>`. The web UI keys off it: TV layout (`lib/mode.ts isAndroidTV`), no desktop
   arrow-key seeking in the player, device name "Android TV", and an HEVC remux profile (below).
 - Change the server address: press **Back 5× within 2 s**, or pick "Change address" on the error dialog if the

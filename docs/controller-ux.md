@@ -11,7 +11,7 @@ Source numbers `[n]` refer to §6.
 ## 0. Principles (the short version)
 
 1. **Microsoft conventions first, media-app conventions second.** A=select, B=back, Y=search, View=nav pane, Menu=context/options, LB/RB=tab/section switch, LT/RT=page up/down in browse [1][2]. In the player, buttons are re-purposed for transport (as Plex, Kodi, CBC Gem do) [5][6][7].
-2. **Nothing critical may live only on X/Y/bumpers/triggers/right stick.** The Xbox media remote has no X/Y, sticks, triggers or bumpers [2]. Every shortcut must also be reachable by D-pad + A/B (+ Menu/View).
+2. **Nothing critical may live only on X/Y/bumpers/triggers/right stick.** The Xbox media remote has no X/Y, sticks, triggers or bumpers [2]. Every shortcut must also be reachable by D-pad + A/B (+ Menu/View). A plain TV remote has no Menu/View either: D-pad + OK + Back must be enough for everything (section a7).
 3. **Mouse mode off, always.** Directional focus only [3][2].
 4. **Exactly one visible focus at all times** outside full-screen video; never on hidden/offscreen elements; trapped inside open dialogs [2][9].
 5. **B never exits the app unexpectedly**, and B never loops (open/close menu ping-pong). At the root, B may leave the app (Android TV guidance; no exit-confirmation gate) [10].
@@ -70,7 +70,7 @@ Mainstream apps disagree on exact numbers; this is a deliberate blend of Apple T
 | LT / RT | **Hold** = analog rewind/fast-forward scrubbing, speed proportional to trigger depth; release = commit position | [REF] Kodi AnalogRewind/AnalogFastForward on triggers [6]; CBC Gem LT/RT [7] |
 | X | Audio & subtitle quick menu | [DECISION]; Kodi X=OSD [6] |
 | Y | Toggle subtitles on/off (last-used track) | [DECISION]; Kodi left-thumb=ShowSubtitles [6] |
-| Menu | **Picture in picture** (playback shrinks into a corner window, the app stays usable; Menu on any page = back to full screen). Shells without PiP: show/hide the overlay | [DECISION, changed 2026-10 on user request] mirrors Menu = full screen while browsing |
+| Menu | **Picture in picture** (playback shrinks into a corner window, the app stays usable; Menu on any page = back to full screen; TV remote: buttons on the window, a7). Shells without PiP: show/hide the overlay | [DECISION, changed 2026-10 on user request] mirrors Menu = full screen while browsing |
 | View | Show media info (title, time-of-day, end time) | [DECISION] |
 | Skip-intro/credits prompt visible | **A activates Skip** (prompt holds focus while shown) | [DECISION]; Plex advertises "skipping … in just two clicks" [14] |
 
@@ -133,6 +133,62 @@ Use the **system** soft keyboard via a focused `<input>` where possible (it supp
 | Menu / L3 | Submit / jump to results | Kodi leftthumb=Enter [6] |
 
 Results update live (debounced ~300 ms) [DECISION]. jellyfin-xbox disables WebView2 autofill because it "puts down the virtual keyboard" on Xbox [15] — do the same.
+
+### a7. TV remote (Android TV, TV browsers): D-pad, OK and Back only
+
+**What the user holds** is one reactive value, `inputKind` in `web/src/lib/inputkind.ts`: `gamepad` or `remote`. Xbox, desktop and phones are always `gamepad` (their texts never change). Android TV, other TV browsers and `mode-tv` start as `remote`, turn into `gamepad` on the first Gamepad API press or key code 195-218, and back on the next plain arrow / Enter / Back.
+
+- **Hints**: with a remote no A/B/X/Y/LB/RB/LT/RT/Menu/View anywhere, in text, tooltips or icons. Say OK / Back, or drop the hint when a remote has no such shortcut. Read `onRemote()` while rendering, so the hint changes live. Tests: `tests/e2e/remote-hints.spec.ts`.
+- **Never rely on fast repeated Back**: 5 presses within 2 s open the Android wrapper's server settings.
+- **Hold OK** works like hold A. Android's WebView never sets `KeyboardEvent.repeat`, so `lib/input.ts` works repeats out itself there (a keydown with no keyup since the last one).
+
+**Picture in picture** (`lib/pipfocus.ts`): the window shows two buttons, **Full screen** and **Close video**.
+
+| Where | Press | Result |
+|---|---|---|
+| Entering PiP | | Focus is on *Full screen*: OK goes straight back |
+| On the buttons | Left / Right | Between the two |
+| | Up, Back, or Left from *Full screen* | Back to the page, on the element focus came from |
+| | OK | Full screen (same playback, focus on Play/Pause) / stop and close (position saved, focus on the page) |
+| On the page | Right or Down where nothing is left in that direction | *Full screen* button. Fresh press only: holding a key stops at the edge |
+| Dialog, sheet, panel open | any | Stays inside it |
+| The video ends by itself | | Focus was on a button: back to the page. Else it stays where it is. Next episode: stays on the same button |
+
+The buttons are not `.focusable`, so the spatial engine never picks them as a neighbour of the card under the window. A page element that gets focus under the window is scrolled up clear of it. With a gamepad the window looks and behaves as before (Menu).
+
+**Audit: every shortcut and its way with arrows + OK + Back** (2026-12-30)
+
+| Where | Shortcut | Result | With a remote |
+|---|---|---|---|
+| App | LB / RB | previous / next tab | tab bar: Up from the top of a page, or Back |
+| | LT / RT | page up / down | hold Up / Down |
+| | Y | search | Search tab |
+| | X on a poster | play | hold OK → Play, or the item page |
+| | X on a play tile, Menu on any card | card menu | hold OK (**fixed**: never opened on Android TV) |
+| | View | tab bar, or Dash | Up / Back; Dash tab |
+| Search, Requests | Y | search field | first element of the page |
+| Item page | X | play | Play button, has the first focus |
+| | Menu | menu of the item (series: of the next episode) | the page's buttons; hold OK on the episode |
+| Series page | LB / RB | previous / next season | season pills |
+| | X on a season | mark season watched / unwatched | **new**: hold OK on the season, with a hint under the pills |
+| Request sheet, Request seasons | X, Y, LB, RB, Menu, View | nothing (swallowed) | nothing to reach |
+| Player | LB / RB | chapter, or ±10 min | seek bar: Left / Right, hold = faster; chapters are marked |
+| | LT / RT | fast scrub | hold Left / Right (**fixed**: did not speed up on Android TV) |
+| | X | Audio & Subtitles | button |
+| | Y | subtitles on / off | Audio & Subtitles → Off / a track |
+| | Menu | picture in picture | button; back: **new** buttons on the window |
+| | View | show / hide the controls | OK, Up or Down / Back |
+| | hold B | leave the player | Back hides the controls, Back again leaves |
+| | Left / Right on the buttons | next button | **fixed** in TV browsers other than Android TV: they jumped ±10 s |
+| Episodes panel | LB / RB | season | season pills above the list |
+| | Menu, View | close | Back |
+| Subtitle finder | LB / RB | language | language pills above the list |
+| | LT / RT | page | Up / Down |
+| | Menu, View | close | Back |
+| Credits shelf | X | details | **new**: hold OK, with a hint (OK plays, Back hides) |
+| Dialogs | Menu | close | Back |
+
+Mouse-only extras (the season check mark, the round close button on the PiP window, dragging the seek bar) have the same routes.
 
 ---
 
