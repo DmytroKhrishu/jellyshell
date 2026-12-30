@@ -17,6 +17,8 @@ import { mediaBadges, streams, audioLabel, subLabel, pickTracks } from '../lib/m
 import { rememberAudio, rememberSub } from '../lib/trackmem';
 import { push } from '../lib/router';
 import { log } from '../lib/log';
+import { onRemote } from '../lib/inputkind';
+import { armLongPress } from '../lib/longpress';
 import { endsAt } from '../lib/clock';
 import { dataRev } from '../lib/datasync';
 import { Icon } from '../components/icons';
@@ -323,15 +325,16 @@ function SeriesBody({ series, active, initialSeason, rev, onChanged }: { series:
     }
   };
 
-  // LB / RB = previous / next season. X on a season pill = mark the season watched / unwatched.
+  // LB / RB = previous / next season. X on a season pill (TV remote: hold OK) = mark the season watched / unwatched.
   useEffect(() => {
     if (!active || !ss) return;
     return pushHandler((e) => {
-      if (e.action === 'x' && !e.repeat) {
+      if ((e.action === 'x' || (e.action === 'select' && onRemote())) && !e.repeat) {
         const el = current();
         const s = el?.dataset.fkey?.startsWith('season-') ? ss.Items.find((x) => 'season-' + x.Id === el.dataset.fkey) : undefined;
         if (!s) return false;
-        togglePlayed(s);
+        if (e.action === 'x') togglePlayed(s);
+        else armLongPress(el!, () => togglePlayed(s)); // a tap still opens the season, on release
         return true;
       }
       if ((e.action === 'lb' || e.action === 'rb') && !e.repeat) {
@@ -394,7 +397,7 @@ function SeriesBody({ series, active, initialSeason, rev, onChanged }: { series:
       )}
       {ss && ss.Items.length > 0 && (
         <div class={'season-hint' + (focusedKey.value?.startsWith('season-') ? ' on' : '')}>
-          <span class="season-hint-key">X</span>
+          <span class={'season-hint-key' + (onRemote() ? ' txt' : '')}>{onRemote() ? t('key.holdOk') : 'X'}</span>
           {ss.Items.find((x) => 'season-' + x.Id === focusedKey.value)?.UserData?.Played ? t('detail.seasonMarkUnwatched') : t('detail.seasonMarkWatched')}
         </div>
       )}

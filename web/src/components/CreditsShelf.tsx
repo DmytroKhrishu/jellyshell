@@ -3,7 +3,8 @@
 //
 // Keys (wired by pages/Player.tsx through `handle`, which runs after the dialog / finder / still-watching checks):
 //  - Overlay hidden: Down enters the shelf (remembered card, else the first), Up leaves it (back to the credits), Left/Right
-//    move between cards, A plays a movie at once / opens a series' page, X opens a movie's details, B hides the shelf.
+//    move between cards, A plays a movie at once / opens a series' page, X (TV remote: hold OK) opens a movie's
+//    details, B hides the shelf.
 //  - Overlay visible: the shelf sits above the controls and spatial D-pad reaches it from the seek bar; B in the shelf hides it.
 //  - B on a shelf that isn't focused (overlay hidden) also hides it, like the episode Next card.
 // Nobody touches anything: the credits play on and the file end leaves the player as before (no autoplay of a random film).
@@ -17,6 +18,8 @@ import { current, focusEl, move, restoreIn } from '../lib/focus';
 import { creditsTiming, relatedForPlayer, ShelfItem } from '../lib/upnext-movie';
 import { settings } from '../lib/settings';
 import { log } from '../lib/log';
+import { onRemote } from '../lib/inputkind';
+import { armLongPress, longPressRepeat } from '../lib/longpress';
 import { Img } from './Img';
 import { Icon } from './icons';
 import { SItem, tmdbImg } from '../lib/seerr';
@@ -97,6 +100,8 @@ export function useCreditsShelf(o: CreditsShelfOpts) {
     else if (s.tmdb) o.openTmdb(s.tmdb);
   };
 
+  const picked = () => items?.find((x) => 'cs-' + x.key === current()?.dataset.fkey);
+
   /** Player key hook. true = consumed. */
   const handle = (e: ActionEvent, ui: boolean): boolean => {
     if (!visible) return false;
@@ -124,14 +129,16 @@ export function useCreditsShelf(o: CreditsShelfOpts) {
         move(a);
         return true;
       case 'select':
-        if (!here || e.repeat) return here;
-        current()?.click();
+        if (!here) return false;
+        if (e.repeat) return longPressRepeat(e), true;
+        // TV remote: no X, so holding OK opens the details (and a tap plays on release).
+        if (onRemote()) armLongPress(current()!, () => picked() && pick(picked()!, true));
+        else current()?.click();
         return true;
       case 'x': {
         if (!here) return false;
         if (e.repeat) return true;
-        const id = current()?.dataset.fkey?.slice(3);
-        const s = items?.find((x) => x.key === id);
+        const s = picked();
         if (s) pick(s, true);
         return true;
       }
@@ -139,6 +146,7 @@ export function useCreditsShelf(o: CreditsShelfOpts) {
     return false;
   };
 
+  const remote = onRemote();
   const node =
     timing && items?.length ? (
       <div class={'cshelf' + (visible ? ' on' : '')} aria-hidden={!visible}>
@@ -149,8 +157,8 @@ export function useCreditsShelf(o: CreditsShelfOpts) {
             <Icon name="chevDown" /> {tr('shelf.browse')}
           </div>
           <div class="cshelf-hint cs-hint-in">
-            <span class="cshelf-key">X</span> {tr('shelf.details')}
-            <span class="cshelf-key cshelf-key-b">B</span> {tr('shelf.hide')}
+            <span class={'cshelf-key' + (remote ? ' txt' : '')}>{remote ? tr('key.holdOk') : 'X'}</span> {tr('shelf.details')}
+            <span class={'cshelf-key cshelf-key-b' + (remote ? ' txt' : '')}>{remote ? tr('key.back') : 'B'}</span> {tr('shelf.hide')}
           </div>
         </div>
         <div class="row-viewport" data-hscroll data-group="cshelf">

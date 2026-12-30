@@ -19,6 +19,7 @@
 .player.ui .cs-hint-enter { opacity: 0; } /* Down belongs to the controls while they're up */
 .cshelf-key { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: rgba(255, 255, 255, 0.85);
   color: #0b0b10; font-size: 0.8rem; font-weight: 800; }
+.cshelf-key.txt { width: auto; padding: 0 0.6rem; border-radius: 999px; font-weight: 700; } /* TV remote: words, not a button letter */
 .cshelf-key-b { margin-left: 0.9rem; }
 html.mouse .cshelf-hint, html.mode-mobile .cshelf-hint { display: none; }
 

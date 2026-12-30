@@ -11,5 +11,6 @@
 .season-hint { display: flex; align-items: center; gap: 0.5rem; height: 1.6rem; margin-bottom: 0.6rem; font-size: 0.95rem; color: var(--fg-muted); opacity: 0; transition: opacity 250ms var(--ease); }
 .season-hint.on { opacity: 1; }
 .season-hint-key { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: rgba(255, 255, 255, 0.85); color: #0b0b10; font-size: 0.8rem; font-weight: 800; }
+.season-hint-key.txt { width: auto; padding: 0 0.6rem; border-radius: 999px; font-weight: 700; }
 html.mode-mobile .season-hint, html.mouse .season-hint { display: none; }
 html.mode-mobile .season-tabs { margin-bottom: 1.2rem; }

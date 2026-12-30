@@ -77,6 +77,10 @@ export const en = {
   'tz.Australia/Sydney': 'Sydney',
   'tz.UTC': 'UTC',
 
+  // keys of a TV remote, on a small key cap in front of what they do (docs/i18n.md)
+  'key.holdOk': 'Hold OK',
+  'key.back': 'Back',
+
   // ---------- tabs, phone chrome ----------
   'tab.home': 'Home',
   'tab.movies': 'Movies',
@@ -142,6 +146,7 @@ export const en = {
   'search.busy': 'Searching…',
   'search.none': 'No results',
   'search.hint': 'Press A to type · Y jumps here from anywhere on this tab',
+  'search.hintRemote': 'Press OK to type',
   'search.episodes': 'Episodes',
 
   // ---------- item page ----------
@@ -416,6 +421,7 @@ export const en = {
   'set.autoplayEndSub': 'Start it when the file ends',
   'set.shelf': 'More Like This at credits',
   'set.shelfHint': 'Movies: when the end credits start, a row of related titles slides up. Down to browse, B to hide.',
+  'set.shelfHintRemote': 'Movies: when the end credits start, a row of related titles slides up. Down to browse, Back to hide.',
   'set.still': 'Still watching check',
   'set.stillHint': "Episodes only: after this long with no button presses, playback stops and asks if you're still there.",
   'set.stillHours': { one: '{n} hour', other: '{n} hours' },
@@ -434,6 +440,7 @@ export const en = {
   'set.clock24': '24-hour',
   'set.openOn': 'Open on',
   'set.openOnHint': 'Which side the app starts on. Switch any time with the View button or the Dash pill.',
+  'set.openOnHintRemote': 'Which side the app starts on. Switch any time with the Dash tab.',
   'set.media': 'Media',
   'set.remote': 'Remote',
   'set.phoneRemote': 'Phone remote',
@@ -445,6 +452,7 @@ export const en = {
   'set.jsServerHint': 'Page server for Requests, Downloads and subtitle tools. Change or clear it here; the app reloads.',
   'set.dashServer': 'Dash server',
   'set.dashServerHint': 'Optional TV dashboard (View button).',
+  'set.dashServerHintRemote': 'Optional TV dashboard.',
   'set.server': 'Server',
   'set.signedInAs': 'Signed in as',
   'set.signOut': 'Sign out',
@@ -528,6 +536,7 @@ export const en = {
   'pl.nextEpisode': 'Next Episode',
   'pl.info': 'Playback info',
   'pl.pip': 'Picture in picture (Menu)',
+  'pl.pipRemote': 'Picture in picture',
   'pl.fullscreen': 'Fullscreen (F)',
   'pl.skipIntro': 'Skip Intro',
   'pl.skipRecap': 'Skip Recap',
@@ -580,6 +589,7 @@ export const en = {
   'pl.pause': 'Pause',
   'pl.stop': 'Stop playback',
   'pl.pipLabel': 'Picture in picture: {title}',
+  'pl.pipClose': 'Close video',
 
   // episodes panel, next card, still watching, credits shelf
   'epp.hint': 'LB / RB to change season',
@@ -635,6 +645,7 @@ export const en = {
   'sf.otherCut': 'Current subtitles run to {subs} but this video is {video}: they were made for a different cut. Pick a release with the same runtime.',
   'sf.searching': 'Searching subtitle providers…',
   'sf.wait': 'This can take up to a minute. B to cancel.',
+  'sf.waitRemote': 'This can take up to a minute. Back to cancel.',
   'sf.elapsed': '{n} s · ',
   'sf.failed': 'Search failed',
   'sf.tryAgain': 'Try again',
@@ -649,12 +660,16 @@ export const en = {
   'sf.forced': 'Forced',
   'sf.replaces': 'Replaces current',
   'sf.confirm': 'Replaces the current file. Press A again to confirm',
+  'sf.confirmRemote': 'Replaces the current file. Press OK again to confirm',
   'sf.downloading': 'Downloading…',
   'sf.footDownload': 'A download',
   'sf.footClose': 'B close',
   'sf.footCancel': 'B cancel',
   'sf.footLang': 'LB/RB language',
   'sf.footPage': 'LT/RT page',
+  'sf.footDownloadRemote': 'OK download',
+  'sf.footCloseRemote': 'Back close',
+  'sf.footCancelRemote': 'Back cancel',
   'sf.replaced': 'Subtitles replaced',
   'sf.downloaded': 'Subtitles downloaded',
   'sf.downloadFailed': 'Download failed: {err}',

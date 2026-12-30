@@ -20,6 +20,7 @@ import {
 import { pickTracks, audioLabel, subLabel } from '../lib/media';
 import { rememberAudio, rememberSub } from '../lib/trackmem';
 import { log } from '../lib/log';
+import { onRemote } from '../lib/inputkind';
 import { endsAt, fmtTime } from '../lib/clock';
 import { finder, openFinder } from '../components/SubtitleFinder';
 import { caps } from '../lib/caps';
@@ -969,6 +970,7 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
   useEffect(() => {
     if (isNative || isAndroidTV) return; // TV remote D-pad arrows must navigate the overlay, not seek
     const onKey = (e: KeyboardEvent) => {
+      if (onRemote()) return; // other TV browsers
       if (pipRef.current || dialog.value || finder.value || panelOpen.current || stillWatching.value || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === ' ') {
         e.preventDefault();
@@ -1246,12 +1248,12 @@ export function Player({ id, startMs: startOverride, fromStart }: { id: string; 
               <Icon name="info" />
             </div>
             {pipSupported() && !err && (
-              <div class="btn icon focusable pip-btn" tabIndex={-1} data-fkey="p-pip" title={tr('pl.pip')} onClick={goPip}>
+              <div class="btn icon focusable pip-btn" tabIndex={-1} data-fkey="p-pip" title={tr(onRemote() ? 'pl.pipRemote' : 'pl.pip')} onClick={goPip}>
                 <Icon name="pip" />
               </div>
             )}
             {!isNative && !isAndroidTV && (document.fullscreenEnabled || (document as any).webkitFullscreenEnabled) && (
-              <div class="btn icon focusable fs-btn" tabIndex={-1} title={tr('pl.fullscreen')} onClick={() => toggleFullscreen().then(() => setFsTick((n) => n + 1))}>
+              <div class="btn icon focusable fs-btn" tabIndex={-1} title={tr(onRemote() ? 'pl.fs' : 'pl.fullscreen')} onClick={() => toggleFullscreen().then(() => setFsTick((n) => n + 1))}>
                 <Icon name={document.fullscreenElement ? 'fullscreenExit' : 'fullscreen'} />
               </div>
             )}

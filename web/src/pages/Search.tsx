@@ -7,6 +7,7 @@ import { useInitialFocus } from '../lib/useInitialFocus';
 import { openItem, playItem } from '../lib/actions';
 import { pushHandler } from '../lib/input';
 import { uiMode } from '../lib/mode';
+import { onRemote } from '../lib/inputkind';
 import { t } from '../lib/i18n';
 
 export function Search({ active }: { active: boolean }) {
@@ -60,7 +61,7 @@ export function Search({ active }: { active: boolean }) {
         <div data-scrolltop style={{ maxWidth: '60rem', margin: '0 auto 2.4rem' }}>
           <TextField label={t('search.label')} icon="search" type="search" value={q} onInput={setQ} autofocus placeholder={t('search.placeholder')} />
           <div class="muted" style={{ fontSize: '1.05rem', margin: '0.8rem 1rem' }}>
-            {busy ? t('search.busy') : res && !res.length ? t('search.none') : uiMode.value === 'mobile' ? '' : t('search.hint')}
+            {busy ? t('search.busy') : res && !res.length ? t('search.none') : uiMode.value === 'mobile' ? '' : t(onRemote() ? 'search.hintRemote' : 'search.hint')}
           </div>
         </div>
         {[

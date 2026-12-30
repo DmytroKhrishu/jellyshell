@@ -123,10 +123,14 @@ export function tabStep(d: 1 | -1) {
   return n !== i;
 }
 
+/** The element to come back to when a new entry is popped: the focused one (lib/pipfocus.ts: not the PiP window's buttons). */
+let focusOwner = () => document.activeElement as HTMLElement | null;
+export const setFocusOwner = (f: typeof focusOwner) => void (focusOwner = f);
+
 export function push(route: Route) {
   if (route.name === 'player' && top.peek().name === 'player') return replaceTop(route); // never two players stacked
   if (route.name === 'player') sessionFor(route);
-  const returnFocus = document.activeElement as HTMLElement | null;
+  const returnFocus = focusOwner();
   // A detail page for the same item already on top: replace instead of stacking duplicates.
   stack.value = [...stack.value, { key: seq++, route, returnFocus }];
   log('push', route);

@@ -8,7 +8,7 @@ import { log } from './log';
 
 export const LONG_PRESS_MS = 500;
 
-let armed: { el: HTMLElement; since: number; timer: number; fallback: number } | null = null;
+let armed: { el: HTMLElement; open: (how: string) => void; since: number; timer: number; fallback: number } | null = null;
 /** Set once a real key/pad release of A was seen: from then on the 500 ms timer alone decides "held". */
 let releaseSeen = false;
 
@@ -30,17 +30,18 @@ function disarm() {
   armed = null;
 }
 
-/** A pressed on a card: wait for release (tap → click) or a hold (→ menu). */
-export function armLongPress(el: HTMLElement) {
+/** A pressed on a card: wait for release (tap → click) or a hold (→ `open`: the card's menu unless given). */
+export function armLongPress(el: HTMLElement, open: (how: string) => void = (how) => void openFor(el, how)) {
   disarm();
   el.classList.add('lp-hold');
   const a = {
     el,
+    open,
     since: performance.now(),
     timer: window.setTimeout(() => {
       if (armed === a && releaseSeen) {
         disarm();
-        openFor(el, 'hold A');
+        open('hold A');
       }
     }, LONG_PRESS_MS),
     // No release ever arrived and no repeats either (a platform that drops keyup): treat it as a tap.
@@ -58,9 +59,9 @@ export function armLongPress(el: HTMLElement) {
 export function longPressRepeat(e: ActionEvent) {
   if (!armed || e.action !== 'select' || !e.repeat) return false;
   if (e.heldMs >= LONG_PRESS_MS - 50) {
-    const el = armed.el;
+    const { open } = armed;
     disarm();
-    openFor(el, 'hold A (repeat)');
+    open('hold A (repeat)');
   }
   return true;
 }

@@ -27,6 +27,7 @@ import './styles/sides.css';
 import { pushHandler, startRemote } from './lib/input';
 import { current, focusEl, move, page, restoreIn, focusFirst, remember } from './lib/focus';
 import { itemFromEl, contextMenu, playItem, isPlayTile } from './lib/actions';
+import { focusPip, moveOrPip } from './lib/pipfocus';
 import { log } from './lib/log';
 import { t } from './lib/i18n';
 import { send } from './lib/bridge';
@@ -133,16 +134,16 @@ export function App() {
         case 'up':
         case 'left':
         case 'right':
-          if (!cur) return focusFirst(activePageEl() ?? document.body), true;
-          move(a);
+          if (!cur) return focusFirst(activePageEl() ?? document.body) || focusPip(), true;
+          moveOrPip(a, e, move);
           return true;
         case 'down':
           if (inTabBar) {
             restoreIn(activePageEl()?.querySelector('[data-group]') ?? activePageEl());
             return true;
           }
-          if (!cur) return focusFirst(activePageEl() ?? document.body), true;
-          move(a);
+          if (!cur) return focusFirst(activePageEl() ?? document.body) || focusPip(), true;
+          moveOrPip(a, e, move);
           return true;
         case 'select':
           if (e.repeat) return longPressRepeat(e), true;

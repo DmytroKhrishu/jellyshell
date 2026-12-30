@@ -18,6 +18,7 @@ import { openUiServerDialog, uiServerLabel, UiServerDialog } from '../components
 import { openRemoteDialog, RemoteDialog } from '../components/RemoteDialog';
 import { remotes } from '../lib/remote';
 import { noPageServer } from '../lib/uisource';
+import { onRemote } from '../lib/inputkind';
 
 // Values only: labels are read while rendering, so they follow the interface language.
 const STILL_WATCHING = [0, 30, 60, 120, 180];
@@ -44,6 +45,7 @@ export function Settings({ active }: { active: boolean }) {
   const a = auth.value;
   const ref = useRef<HTMLDivElement>(null);
   const pic = picture.value;
+  const remote = onRemote();
   useEffect(() => {
     if (active) loadPicture();
   }, [active]);
@@ -131,7 +133,7 @@ export function Settings({ active }: { active: boolean }) {
             />
             <SetRow
               label={t('set.shelf')}
-              hint={t('set.shelfHint')}
+              hint={t(remote ? 'set.shelfHintRemote' : 'set.shelfHint')}
               value={onOff(s.creditsShelf)}
               fkey="set-creditsshelf"
               onClick={() => updateSettings({ creditsShelf: !s.creditsShelf })}
@@ -182,7 +184,7 @@ export function Settings({ active }: { active: boolean }) {
             {sideInfo.value && (
               <SetRow
                 label={t('set.openOn')}
-                hint={t('set.openOnHint')}
+                hint={t(remote ? 'set.openOnHintRemote' : 'set.openOnHint')}
                 value={sideInfo.value.startSide === 'dash' ? 'Dash' : t('set.media')}
                 fkey="set-startside"
                 onClick={() => setStartSide(sideInfo.value?.startSide === 'dash' ? 'media' : 'dash')}
@@ -213,7 +215,7 @@ export function Settings({ active }: { active: boolean }) {
               />
             )}
             {uiServers.value && (sideInfo.value || uiServers.value.dash || uiServers.value.defaults.dash) && (
-              <SetRow label={t('set.dashServer')} hint={t('set.dashServerHint')} value={uiServerLabel('dash')} fkey="set-dashserver" onClick={() => openUiServerDialog('dash')} />
+              <SetRow label={t('set.dashServer')} hint={t(remote ? 'set.dashServerHintRemote' : 'set.dashServerHint')} value={uiServerLabel('dash')} fkey="set-dashserver" onClick={() => openUiServerDialog('dash')} />
             )}
             <SetRow label={t('set.server')} value={a?.serverName ? `${a.serverName} · ${a.server.replace(/^https?:\/\//, '')}` : a?.server ?? ''} onClick={() => {}} />
             <SetRow label={t('set.signedInAs')} value={a?.userName ?? ''} onClick={() => {}} />

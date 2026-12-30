@@ -11,6 +11,7 @@ import { settings } from '../lib/settings';
 import { trackPref } from '../lib/trackmem';
 import { showToast } from './Dialog';
 import { log } from '../lib/log';
+import { onRemote } from '../lib/inputkind';
 import { errMsg, errText, t } from '../lib/i18n';
 import '../styles/subs.css';
 
@@ -160,6 +161,7 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
   );
 
   const f = res?.file;
+  const remote = onRemote(); // no LB/RB, LT/RT there: Up to the language pills, Down through the list
   const head = it.Type === 'Episode' ? `${it.SeriesName} · ${episodeLabel(it)}` : it.Name;
   return (
     <div class="sf-wrap" data-backdrop>
@@ -199,7 +201,7 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
             <div class="spinner" />
             <div class="sf-state-main">{t('sf.searching')}</div>
             <div class="sf-state-sub">{elapsed > 0 ? t('sf.elapsed', { n: elapsed }) : ''}
-              {t('sf.wait')}</div>
+              {t(remote ? 'sf.waitRemote' : 'sf.wait')}</div>
           </div>
         )}
         {err && (
@@ -250,7 +252,7 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
                       {c.hi && <span class="sf-badge">{t('sf.hi')}</span>}
                       {c.forced && <span class="sf-badge">{t('sf.forced')}</span>}
                       {c.replaces && <span class="sf-badge dim">{t('sf.replaces')}</span>}
-                      {confirm === key && <span class="sf-confirm">{t('sf.confirm')}</span>}
+                      {confirm === key && <span class="sf-confirm">{t(remote ? 'sf.confirmRemote' : 'sf.confirm')}</span>}
                       {busy === key && (
                         <span class="sf-dl">
                           <span class="spinner" /> {t('sf.downloading')}
@@ -264,7 +266,10 @@ function SubtitleFinder({ req }: { req: FinderReq }) {
           </div>
         )}
         <div class="sf-foot">
-          {[t('sf.footDownload'), res || err ? t('sf.footClose') : t('sf.footCancel'), langs.length > 1 ? t('sf.footLang') : '', t('sf.footPage')].filter(Boolean).join(' · ')}
+          {(remote
+            ? [list.length ? t('sf.footDownloadRemote') : '', t(res || err ? 'sf.footCloseRemote' : 'sf.footCancelRemote')]
+            : [t('sf.footDownload'), res || err ? t('sf.footClose') : t('sf.footCancel'), langs.length > 1 ? t('sf.footLang') : '', t('sf.footPage')]
+          ).filter(Boolean).join(' · ')}
         </div>
       </aside>
     </div>

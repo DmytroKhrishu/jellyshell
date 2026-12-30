@@ -12,6 +12,7 @@
 //  - playerActive (router) = FULL-SCREEN player only: clock, phone-remote typing, MobileChrome. playbackActive = also PiP:
 //    reload deferral (lib/wake.ts, lib/renderprobe.ts) and View -> Dash (switching sides reloads the WebView = kills video).
 //  - Player keys are unbound in PiP: the Player's handlers return false and everything goes to the app, except Menu.
+//  - A TV remote has no Menu: the window then shows real "Full screen" / "Close" buttons (rules in lib/pipfocus.ts).
 //  - Video: native (Xbox) moves the MediaPlayerElement above the WebView to the window's rect (bridge `setVideoRect`,
 //    capability `pip`); the browser mock bridge positions #mock-video the same way. rect null = full screen behind the UI.
 //
@@ -26,6 +27,7 @@
 import { capabilities, isNative, onNative, send } from './bridge';
 import { setInterceptor } from './input';
 import { dialog } from '../components/Dialog';
+import { pipKey } from './pipfocus';
 import { log } from './log';
 import { closePlayback, enterPip, pip, playback, push } from './router';
 import { auth } from './jellyfin';
@@ -140,8 +142,10 @@ export function sendPipSubs(text: string) {
 }
 
 // Menu while PiP is up = back to full screen, on any page (it never opens the card context menu then).
+// The window's own buttons (TV remote) take the D-pad, OK and Back while one of them has focus.
 setInterceptor((e) => {
-  if (e.action !== 'menu' || !pip.value || !playback.value) return false;
+  if (!pip.value || !playback.value) return false;
+  if (e.action !== 'menu') return pipKey(e);
   if (!e.repeat && !dialog.value) pipFullScreen('menu');
   return true;
 });

@@ -17,6 +17,7 @@ import { api, auth } from '../lib/jellyfin';
 import { push } from '../lib/router';
 import { focusEl, focusFirst, current } from '../lib/focus';
 import { pushHandler } from '../lib/input';
+import { onRemote } from '../lib/inputkind';
 import { useInitialFocus } from '../lib/useInitialFocus';
 import { log } from '../lib/log';
 import { caps } from '../lib/caps';
@@ -191,8 +192,8 @@ export function Requests({ active }: { active: boolean }) {
                     : user && !user.attributed
                     ? t('req.byAdmin', { name: user.jellyfinName })
                     : user
-                      ? t('req.as', { name: user.displayName }) + (document.documentElement.classList.contains('mode-mobile') ? '' : ' · ' + t('req.yHint'))
-                      : t('req.yHint')}
+                      ? t('req.as', { name: user.displayName }) + (document.documentElement.classList.contains('mode-mobile') || onRemote() ? '' : ' · ' + t('req.yHint'))
+                      : onRemote() ? '' : t('req.yHint')}
             </div>
           </div>
           {err && <div class="rq-error">{t('req.seerrDown', { err: errText(err) })}</div>}

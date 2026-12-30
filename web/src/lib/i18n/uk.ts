@@ -78,6 +78,10 @@ export const uk: Translation<typeof en> = {
   'tz.Australia/Sydney': 'Сідней',
   'tz.UTC': 'UTC',
 
+  // keys of a TV remote, on a small key cap in front of what they do (docs/i18n.md)
+  'key.holdOk': 'Утримуйте OK',
+  'key.back': 'Назад',
+
   // ---------- tabs, phone chrome ----------
   'tab.home': 'Головна',
   'tab.movies': 'Фільми',
@@ -143,6 +147,7 @@ export const uk: Translation<typeof en> = {
   'search.busy': 'Шукаємо…',
   'search.none': 'Нічого не знайдено',
   'search.hint': 'Натисніть A, щоб ввести текст · Y повертає сюди з будь-якого місця вкладки',
+  'search.hintRemote': 'Натисніть OK, щоб ввести текст',
   'search.episodes': 'Серії',
 
   // ---------- item page ----------
@@ -417,6 +422,7 @@ export const uk: Translation<typeof en> = {
   'set.autoplayEndSub': 'Увімкнути, коли закінчиться відео',
   'set.shelf': 'Схожі фільми під час титрів',
   'set.shelfHint': 'Коли починаються кінцеві титри фільму, знизу з’являється ряд схожих. «Вниз» — перейти до них, B — сховати.',
+  'set.shelfHintRemote': 'Коли починаються кінцеві титри фільму, знизу з’являється ряд схожих. «Вниз» — перейти до них, «Назад» — сховати.',
   'set.still': 'Запитувати «Ви ще дивитеся?»',
   'set.stillHint': 'Лише для серіалів: якщо стільки часу не натискати кнопок, перегляд зупиниться й застосунок запитає, чи ви ще тут.',
   'set.stillHours': { one: '{n} година', few: '{n} години', many: '{n} годин', other: '{n} години' },
@@ -435,6 +441,7 @@ export const uk: Translation<typeof en> = {
   'set.clock24': '24-годинний',
   'set.openOn': 'Що відкривати першим',
   'set.openOnHint': 'З чого починає застосунок. Перемкнутися можна будь-коли кнопкою View або вкладкою Dash.',
+  'set.openOnHintRemote': 'З чого починає застосунок. Перемкнутися можна будь-коли вкладкою Dash.',
   'set.media': 'Медіа',
   'set.remote': 'Пульт',
   'set.phoneRemote': 'Пульт у телефоні',
@@ -446,6 +453,7 @@ export const uk: Translation<typeof en> = {
   'set.jsServerHint': 'Сервер для замовлень, завантажень і субтитрів. Тут його можна змінити або прибрати; застосунок перезавантажиться.',
   'set.dashServer': 'Сервер Dash',
   'set.dashServerHint': 'Додаткова панель для телевізора (кнопка View).',
+  'set.dashServerHintRemote': 'Додаткова панель для телевізора.',
   'set.server': 'Сервер',
   'set.signedInAs': 'Ви ввійшли як',
   'set.signOut': 'Вийти',
@@ -529,6 +537,7 @@ export const uk: Translation<typeof en> = {
   'pl.nextEpisode': 'Наступна серія',
   'pl.info': 'Відомості про відтворення',
   'pl.pip': 'Картинка в картинці (Menu)',
+  'pl.pipRemote': 'Картинка в картинці',
   'pl.fullscreen': 'На весь екран (F)',
   'pl.skipIntro': 'Пропустити заставку',
   'pl.skipRecap': 'Пропустити короткий зміст',
@@ -581,6 +590,7 @@ export const uk: Translation<typeof en> = {
   'pl.pause': 'Пауза',
   'pl.stop': 'Зупинити',
   'pl.pipLabel': 'Картинка в картинці: {title}',
+  'pl.pipClose': 'Закрити відео',
 
   // episodes panel, next card, still watching, credits shelf
   'epp.hint': 'LB / RB — інший сезон',
@@ -636,6 +646,7 @@ export const uk: Translation<typeof en> = {
   'sf.otherCut': 'Поточні субтитри тривають до {subs}, а це відео — {video}: вони для іншої версії. Виберіть реліз із такою самою тривалістю.',
   'sf.searching': 'Шукаємо субтитри…',
   'sf.wait': 'Це може тривати до хвилини. B — скасувати.',
+  'sf.waitRemote': 'Це може тривати до хвилини. «Назад» — скасувати.',
   'sf.elapsed': '{n} с · ',
   'sf.failed': 'Пошук не вдався',
   'sf.tryAgain': 'Спробувати ще раз',
@@ -650,12 +661,16 @@ export const uk: Translation<typeof en> = {
   'sf.forced': 'Форсовані',
   'sf.replaces': 'Замінить поточні',
   'sf.confirm': 'Замінить поточний файл. Натисніть A ще раз, щоб підтвердити',
+  'sf.confirmRemote': 'Замінить поточний файл. Натисніть OK ще раз, щоб підтвердити',
   'sf.downloading': 'Завантажуємо…',
   'sf.footDownload': 'A — завантажити',
   'sf.footClose': 'B — закрити',
   'sf.footCancel': 'B — скасувати',
   'sf.footLang': 'LB/RB — мова',
   'sf.footPage': 'LT/RT — гортати',
+  'sf.footDownloadRemote': 'OK — завантажити',
+  'sf.footCloseRemote': '«Назад» — закрити',
+  'sf.footCancelRemote': '«Назад» — скасувати',
   'sf.replaced': 'Субтитри замінено',
   'sf.downloaded': 'Субтитри завантажено',
   'sf.downloadFailed': 'Не вдалося завантажити: {err}',

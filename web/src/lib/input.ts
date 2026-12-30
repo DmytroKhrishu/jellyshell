@@ -3,6 +3,8 @@ import { log } from './log';
 import { isNative, onNative } from './bridge';
 import { focusEl, scopeRoot, wheelScroll } from './focus';
 import { noPageServer } from './uisource';
+import { noteGamepad } from './inputkind';
+import { isAndroidTV } from './mode';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right'
@@ -48,6 +50,7 @@ const XBOX: Record<number, Action> = {
   211: 'up', 212: 'down', 213: 'left', 214: 'right',
   37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'select', 27: 'back',
   33: 'lt', 34: 'rt', 93: 'menu', 114: 'y', 8: 'back',
+  461: 'back', 10009: 'back', // Back on LG webOS / Samsung Tizen remotes
 };
 const CHARS: Record<string, Action> = { x: 'x', y: 'y', '[': 'lb', ']': 'rb', q: 'lb', e: 'rb', ',': 'lt', '.': 'rt', m: 'menu', v: 'view', '/': 'y', ' ': 'select' };
 
@@ -91,10 +94,28 @@ function isTextInput(el: Element | null): el is HTMLInputElement {
 const lastRepeat = new Map<Action, number>();
 const REPEAT_MS = 110;
 
+// Android's WebView never sets KeyboardEvent.repeat (Chromium passes only Shift/Alt/Ctrl/locks on), so a held OK or arrow
+// arrives as a burst of "new" presses: hold OK never opened the card menu and held arrows didn't speed up seeking. There, a
+// keydown without a keyup since the last one is a repeat. (The wrapper sends Back itself, with `repeat` set.)
+const androidDown = new Map<number, number>();
+const ANDROID_REPEAT_MS = 1500; // a lost keyup (focus went to the on-screen keyboard) costs nothing after this long
+function isRepeat(e: KeyboardEvent) {
+  if (!isAndroidTV) return e.repeat;
+  const now = performance.now();
+  const held = now - (androidDown.get(e.keyCode) ?? -1e9) < ANDROID_REPEAT_MS;
+  androidDown.set(e.keyCode, now);
+  return e.repeat || held;
+}
+if (isAndroidTV) {
+  addEventListener('keyup', (e) => androidDown.delete(e.keyCode), true);
+  addEventListener('blur', () => androidDown.clear());
+}
+
 document.addEventListener(
   'keydown',
   (e) => {
     if ((e as any).jsRemote) return; // phone remote's synthetic Enter on a text field (lib/remote.ts): the field handles it
+    const repeat = isRepeat(e);
     const active = document.activeElement;
     let action: Action | undefined = XBOX[e.keyCode];
     if (isTextInput(active)) {
@@ -119,19 +140,19 @@ document.addEventListener(
       // The browser itself turns the controller into key events (Xbox Edge "gaming controls"):
       // stop Gamepad API polling for good, and drop this key if the poll already fired the same press.
       browserPadKeys = true;
-      if (!e.repeat && performance.now() - (lastPadAt.get(action) ?? -1e9) < 250) return;
+      if (!repeat && performance.now() - (lastPadAt.get(action) ?? -1e9) < 250) return;
     }
     if (action === 'back') {
       // Same press already delivered as native {type:'back'}: drop the duplicate (repeats still count for hold-B).
-      if (!e.repeat && performance.now() - lastNativeBack < 400) return;
+      if (!repeat && performance.now() - lastNativeBack < 400) return;
       lastBackKey = performance.now();
     }
-    if (e.repeat) {
+    if (repeat) {
       const now = performance.now();
       if (now - (lastRepeat.get(action) ?? 0) < REPEAT_MS) return;
       lastRepeat.set(action, now);
     }
-    dispatch(action, 'key', e.repeat);
+    dispatch(action, 'key', repeat);
   },
   true,
 );
@@ -182,6 +203,7 @@ if (!isNative && !isXboxBrowser && 'getGamepads' in navigator) {
         if (on && !h) {
           held.set(k, { since: now, last: now });
           lastPadAt.set(a, now);
+          noteGamepad();
           dispatch(a, 'pad');
         } else if (on && h && now - h.since > 400 && now - h.last > REPEAT_MS) {
           h.last = now;

@@ -1,11 +1,12 @@
 // In-player side panel: every season/episode of the show, watched state, current episode highlighted.
-// LB/RB (or the season pills) switch season, A plays an episode in place, B / Menu closes.
+// LB/RB (or the season pills: Up, all a TV remote has) switch season, A plays an episode in place, B / Menu closes.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Img } from './Img';
 import { Item, seasons, episodes, thumbUrl, progressPct, fmtRuntime } from '../lib/jellyfin';
 import { pushHandler } from '../lib/input';
 import { current, focusEl, focusFirst, move } from '../lib/focus';
 import { log } from '../lib/log';
+import { onRemote } from '../lib/inputkind';
 import { seasonName, t as tr } from '../lib/i18n';
 
 export function EpisodesPanel({ ep, onPick, onClose }: { ep: Item; onPick: (e: Item) => void; onClose: () => void }) {
@@ -91,7 +92,7 @@ export function EpisodesPanel({ ep, onPick, onClose }: { ep: Item; onPick: (e: I
       <aside class="epp" data-scope ref={ref}>
         <div class="epp-head">
           <div class="epp-series">{ep.SeriesName}</div>
-          <div class="epp-hint">{tr('epp.hint')}</div>
+          {!onRemote() && <div class="epp-hint">{tr('epp.hint')}</div>}
         </div>
         {ss && ss.length > 1 && (
           <div class="epp-seasons" data-group="epp-seasons" data-hscroll>

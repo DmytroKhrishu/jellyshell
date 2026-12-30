@@ -40,6 +40,19 @@ html.mouse .pip-close, html.touch .pip-close, html.mode-mobile .pip-close { disp
 html.mouse .pip-hint, html.touch .pip-hint, html.mode-mobile .pip-hint { display: none; }
 html.mouse .pip-win:not(:hover) .pip-close { opacity: 0.55; }
 
+/* TV remote: two buttons the D-pad can reach (lib/pipfocus.ts), side by side under the title. No focus scale: .pip-win clips. */
+.pip-acts { display: flex; gap: 0.6rem; padding: 0 0.7rem 0.75rem; cursor: default; }
+.pip-act {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 0.55rem; height: 3rem; padding: 0 0.8rem; border-radius: 0.7rem;
+  font-size: 1.15rem; font-weight: 600; white-space: nowrap; color: var(--fg); background: rgba(255, 255, 255, 0.12); cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+.pip-act .ico { font-size: 1.2rem; }
+.pip-act:focus { background: var(--focus-fill); color: var(--focus-fill-fg); }
+/* Room to scroll the last rows of a page up above the window (clearOfPip). */
+html.pip-remote .page .page-pad { padding-bottom: 32rem; }
+html.mouse .pip-act:not(:focus):hover { background: rgba(255, 255, 255, 0.24); }
+
 /* Phones: above the bottom tab bar, a bit larger than 28% so it stays readable. */
 html.mode-mobile .pip-win {
   --pip-w: min(56vw, 300px);
